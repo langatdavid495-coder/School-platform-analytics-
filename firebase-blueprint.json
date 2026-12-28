@@ -1,0 +1,304 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile with PII isolated to the owner and bootstrapped admin.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "defaultSchoolId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "displayName", "defaultSchoolId", "createdAt", "updatedAt"]
+    },
+    "UserMembership": {
+      "title": "UserMembership",
+      "description": "Per-user index of schools and membership status for fast login lookup.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "schoolId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "schoolCode": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "schoolName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "role": {
+          "type": "string",
+          "enum": ["HOE", "HOS", "PRINCIPAL", "DEPUTY", "CT", "TR", "HOD", "BURSAR", "LIBRARIAN", "SECRETARY", "LEARNER", "PARENT"]
+        },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "className": { "type": "string", "maxLength": 80 },
+        "subject": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "schoolId", "schoolCode", "schoolName", "role", "status", "createdAt", "updatedAt"]
+    },
+    "SchoolCodeLookup": {
+      "title": "SchoolCodeLookup",
+      "description": "Non-PII directory entry mapping normalized school code to schoolId.",
+      "type": "object",
+      "properties": {
+        "codeKey": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "schoolId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "schoolName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["codeKey", "code", "schoolId", "schoolName", "ownerId", "createdAt"]
+    },
+    "School": {
+      "title": "School",
+      "description": "Compact root document for a registered school workspace.",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "county": { "type": "string", "maxLength": 80 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hoeName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "hoeEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "hoePhone": { "type": "string", "maxLength": 40 },
+        "profile": { "type": "object" },
+        "locked": { "type": "boolean" },
+        "gradingScale": { "type": "object" },
+        "mpesaEndpoint": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schoolId", "code", "name", "county", "ownerId", "hoeName", "hoeEmail", "hoePhone", "profile", "locked", "mpesaEndpoint", "createdAt", "updatedAt"]
+    },
+    "SchoolMember": {
+      "title": "SchoolMember",
+      "description": "RBAC master record for staff, HOE, learners, or parent accounts inside a school.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "schoolId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "role": {
+          "type": "string",
+          "enum": ["HOE", "HOS", "PRINCIPAL", "DEPUTY", "CT", "TR", "HOD", "BURSAR", "LIBRARIAN", "SECRETARY", "LEARNER", "PARENT"]
+        },
+        "className": { "type": "string", "maxLength": 80 },
+        "subject": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "schoolId", "userId", "name", "email", "phone", "role", "className", "subject", "status", "createdAt", "updatedAt"]
+    },
+    "ClassStream": {
+      "title": "ClassStream",
+      "description": "Registered CBC/CBE or 8-4-4 class or stream metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "schoolId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "system": { "type": "string", "enum": ["CBC", "844"] },
+        "pathway": { "type": "string", "maxLength": 60 },
+        "subjects": { "type": "array" },
+        "teacherEmail": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "schoolId", "name", "system", "pathway", "subjects", "teacherEmail", "createdAt", "updatedAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Learner record with nested marks map keyed by exam and subject.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "schoolId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "adm": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "className": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "parentPhone": { "type": "string", "maxLength": 40 },
+        "assessmentNumber": { "type": "string", "maxLength": 40 },
+        "pathway": { "type": "string", "maxLength": 60 },
+        "stream": { "type": "string", "maxLength": 40 },
+        "marks": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "schoolId", "adm", "name", "className", "parentPhone", "assessmentNumber", "pathway", "stream", "marks", "createdAt", "updatedAt"]
+    },
+    "SchoolRecord": {
+      "title": "SchoolRecord",
+      "description": "Typed school operational record stored inside domain-specific subcollections.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "schoolId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "payload": { "type": "object" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "schoolId", "payload", "createdBy", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Append-only security and activity audit entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "schoolId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "at": { "type": "string", "maxLength": 64 },
+        "user": { "type": "string", "maxLength": 160 },
+        "role": { "type": "string", "maxLength": 32 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "detail": { "type": "string", "maxLength": 240 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "schoolId", "at", "user", "role", "action", "detail", "createdBy", "createdAt"]
+    },
+    "StaffInvite": {
+      "title": "StaffInvite",
+      "description": "Pre-approved teacher/staff email invite allowing instant cross-device login via Google Sign-In.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "schoolId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "schoolCode": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "schoolName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": {
+          "type": "string",
+          "enum": ["HOS", "PRINCIPAL", "DEPUTY", "CT", "TR", "HOD", "BURSAR", "LIBRARIAN", "SECRETARY", "LEARNER", "PARENT"]
+        },
+        "className": { "type": "string", "maxLength": 80 },
+        "subject": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["APPROVED", "REVOKED"] },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "schoolId", "schoolCode", "schoolName", "email", "name", "role", "className", "subject", "status", "createdBy", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only private user profiles."
+    },
+    "/userMemberships/{userId}/schools/{schoolId}": {
+      "schema": { "$ref": "#/entities/UserMembership" },
+      "description": "Per-user school memberships index for instant role resolution."
+    },
+    "/schoolCodes/{codeKey}": {
+      "schema": { "$ref": "#/entities/SchoolCodeLookup" },
+      "description": "Non-PII school code lookup entries."
+    },
+    "/schools/{schoolId}": {
+      "schema": { "$ref": "#/entities/School" },
+      "description": "Root school workspace metadata."
+    },
+    "/schools/{schoolId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/SchoolMember" },
+      "description": "Master RBAC membership documents for a school."
+    },
+    "/schools/{schoolId}/invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/StaffInvite" },
+      "description": "Pre-approved staff email invites enabling instant anywhere teacher login."
+    },
+    "/schools/{schoolId}/classes/{classId}": {
+      "schema": { "$ref": "#/entities/ClassStream" },
+      "description": "Class and stream definitions."
+    },
+    "/schools/{schoolId}/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Learner records and nested marks."
+    },
+    "/schools/{schoolId}/exams/{recordId}": {
+      "schema": { "$ref": "#/entities/SchoolRecord" },
+      "description": "Assessment cycle definitions."
+    },
+    "/schools/{schoolId}/feeStructures/{recordId}": {
+      "schema": { "$ref": "#/entities/SchoolRecord" },
+      "description": "Class fee structures."
+    },
+    "/schools/{schoolId}/feePayments/{recordId}": {
+      "schema": { "$ref": "#/entities/SchoolRecord" },
+      "description": "Recorded fee payment receipts."
+    },
+    "/schools/{schoolId}/attendance/{recordId}": {
+      "schema": { "$ref": "#/entities/SchoolRecord" },
+      "description": "Daily learner attendance entries."
+    },
+    "/schools/{schoolId}/payroll/{recordId}": {
+      "schema": { "$ref": "#/entities/SchoolRecord" },
+      "description": "Staff payroll entries (restricted to managers and bursars)."
+    },
+    "/schools/{schoolId}/discipline/{recordId}": {
+      "schema": { "$ref": "#/entities/SchoolRecord" },
+      "description": "Learner discipline records."
+    },
+    "/schools/{schoolId}/books/{recordId}": {
+      "schema": { "$ref": "#/entities/SchoolRecord" },
+      "description": "Library catalog and loan records."
+    },
+    "/schools/{schoolId}/onlineExams/{recordId}": {
+      "schema": { "$ref": "#/entities/SchoolRecord" },
+      "description": "Multiple-choice online exams and learner attempts."
+    },
+    "/schools/{schoolId}/homework/{recordId}": {
+      "schema": { "$ref": "#/entities/SchoolRecord" },
+      "description": "Homework metadata and submissions."
+    },
+    "/schools/{schoolId}/schemes/{recordId}": {
+      "schema": { "$ref": "#/entities/SchoolRecord" },
+      "description": "Teacher schemes of work entries."
+    },
+    "/schools/{schoolId}/timetable/{recordId}": {
+      "schema": { "$ref": "#/entities/SchoolRecord" },
+      "description": "Weekly timetable slots."
+    },
+    "/schools/{schoolId}/inventory/{recordId}": {
+      "schema": { "$ref": "#/entities/SchoolRecord" },
+      "description": "School stock and asset register."
+    },
+    "/schools/{schoolId}/announcements/{recordId}": {
+      "schema": { "$ref": "#/entities/SchoolRecord" },
+      "description": "School-wide notices and announcements."
+    },
+    "/schools/{schoolId}/competencies/{recordId}": {
+      "schema": { "$ref": "#/entities/SchoolRecord" },
+      "description": "CBC/CBE learner competency logs."
+    },
+    "/schools/{schoolId}/calendar/{recordId}": {
+      "schema": { "$ref": "#/entities/SchoolRecord" },
+      "description": "Academic calendar events."
+    },
+    "/schools/{schoolId}/promotions/{recordId}": {
+      "schema": { "$ref": "#/entities/SchoolRecord" },
+      "description": "Historical class promotion records."
+    },
+    "/schools/{schoolId}/transfers/{recordId}": {
+      "schema": { "$ref": "#/entities/SchoolRecord" },
+      "description": "Outgoing learner transfer archive."
+    },
+    "/schools/{schoolId}/gradeReleases/{recordId}": {
+      "schema": { "$ref": "#/entities/SchoolRecord" },
+      "description": "Official grade/form result releases."
+    },
+    "/schools/{schoolId}/parents/{recordId}": {
+      "schema": { "$ref": "#/entities/SchoolRecord" },
+      "description": "Parent-to-learner directory links (manager/staff scoped)."
+    },
+    "/schools/{schoolId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only school activity audit log."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Kirwa Analytics",
+  "description": "Fast, stable school management, assessment, marks processing, and performance analytics platform for CBC/CBE and 8-4-4 schools.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

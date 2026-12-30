@@ -77,26 +77,26 @@ export function UIProvider({ children }: { children: React.ReactNode }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-sm shadow-sm ${
+            className={`animate-soft-in flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-sm shadow-[0_8px_24px_rgba(11,29,46,0.12)] ${
               t.kind === 'success'
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                ? 'border-emerald-200 bg-white text-emerald-950'
                 : t.kind === 'error'
-                  ? 'border-red-200 bg-red-50 text-red-900'
-                  : 'border-slate-200 bg-white text-slate-900'
+                  ? 'border-red-200 bg-white text-red-950'
+                  : 'border-slate-200 bg-white text-[#0B1D2E]'
             }`}
           >
             {t.kind === 'success' ? (
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
             ) : t.kind === 'error' ? (
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
             ) : (
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#0F627A]" />
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#0B6B7C]" />
             )}
             <span className="flex-1 leading-snug">{t.message}</span>
             <button
               type="button"
               onClick={() => setToasts((prev) => prev.filter((x) => x.id !== t.id))}
-              className="text-slate-500 hover:text-slate-800"
+              className="rounded-md p-0.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
               aria-label="Dismiss notification"
             >
               <X className="h-4 w-4" />
@@ -108,16 +108,18 @@ export function UIProvider({ children }: { children: React.ReactNode }) {
       {/* In-app Confirmation Dialog */}
       {confirmState && (
         <div
-          className="no-print fixed inset-0 z-[100] flex items-center justify-center bg-[#0F1F33]/50 p-4"
+          className="no-print fixed inset-0 z-[100] flex items-center justify-center bg-[#0B1D2E]/55 p-4 backdrop-blur-[2px]"
           role="dialog"
           aria-modal="true"
         >
-          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6">
-            <h3 className="text-base font-semibold text-[#0F1F33]">{confirmState.opts.title}</h3>
+          <div className="animate-soft-in w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_24px_60px_rgba(11,29,46,0.22)]">
+            <h3 className="font-display text-lg font-semibold text-[#0B1D2E]">
+              {confirmState.opts.title}
+            </h3>
             <p className="mt-2 text-sm leading-relaxed text-slate-600">
               {confirmState.opts.description}
             </p>
-            <div className="mt-6 flex items-center justify-end gap-2">
+            <div className="mt-6 flex items-center justify-end gap-2.5">
               <Button
                 variant="secondary"
                 onClick={() => {
@@ -143,11 +145,15 @@ export function UIProvider({ children }: { children: React.ReactNode }) {
 
       {/* In-app Print Preview Overlay (zero pop-up blocker issues) */}
       {printState && (
-        <div className="print-shell fixed inset-0 z-[95] flex flex-col bg-[#F5F7FA]">
-          <div className="no-print flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 py-3 sm:px-6">
+        <div className="print-shell fixed inset-0 z-[95] flex flex-col bg-[#EDF1F5]">
+          <div className="no-print flex items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-md sm:px-6">
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-[#0F1F33]">{printState.title}</p>
-              <p className="text-xs text-slate-500">Print preview · Use Save as PDF in your print dialog</p>
+              <p className="truncate font-display text-sm font-semibold text-[#0B1D2E]">
+                {printState.title}
+              </p>
+              <p className="text-xs text-slate-500">
+                Print preview · Choose Save as PDF in your print dialog
+              </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <Button variant="primary" onClick={() => window.print()}>
@@ -184,17 +190,21 @@ export function Button({
   size?: 'sm' | 'md';
 }) {
   const base =
-    'inline-flex items-center justify-center gap-2 rounded-lg font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
+    'inline-flex items-center justify-center gap-2 rounded-xl font-medium whitespace-nowrap shrink-0 transition-all duration-150 cursor-pointer active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100';
   const sizes = {
-    sm: 'px-3 py-1.5 text-xs min-h-[34px]',
+    sm: 'px-3.5 py-1.5 text-xs min-h-[34px]',
     md: 'px-4 py-2 text-sm min-h-[42px]',
   };
   const variants = {
-    primary: 'bg-[#0F627A] text-white hover:bg-[#0B4D61]',
-    secondary: 'bg-white text-[#0F1F33] border border-slate-300 hover:bg-slate-50',
-    success: 'bg-emerald-700 text-white hover:bg-emerald-800',
-    danger: 'bg-red-700 text-white hover:bg-red-800',
-    ghost: 'bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+    primary:
+      'bg-[#0B6B7C] text-white shadow-[0_1px_2px_rgba(11,107,124,0.25)] hover:bg-[#085563] hover:shadow-[0_4px_12px_rgba(11,107,124,0.22)]',
+    secondary:
+      'bg-white text-[#0B1D2E] border border-slate-200/90 shadow-[0_1px_2px_rgba(11,29,46,0.04)] hover:border-slate-300 hover:bg-slate-50',
+    success:
+      'bg-emerald-700 text-white shadow-[0_1px_2px_rgba(4,120,87,0.24)] hover:bg-emerald-800 hover:shadow-[0_4px_12px_rgba(4,120,87,0.2)]',
+    danger:
+      'bg-red-700 text-white shadow-[0_1px_2px_rgba(185,28,28,0.24)] hover:bg-red-800',
+    ghost: 'bg-transparent text-slate-600 hover:bg-slate-100/90 hover:text-[#0B1D2E]',
   };
   return (
     <button type={type} className={`${base} ${sizes[size]} ${variants[variant]} ${className}`} {...props} />
@@ -220,13 +230,13 @@ export function Field({
 }
 
 export const inputCls =
-  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#0F1F33] placeholder:text-slate-400 focus:border-[#0F627A] min-h-[44px]';
+  'w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-[#0B1D2E] placeholder:text-slate-400 transition-colors hover:border-slate-300 focus:border-[#0B6B7C] focus:ring-2 focus:ring-[#0B6B7C]/15 focus:outline-none min-h-[44px]';
 
 export const selectCls =
-  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#0F1F33] focus:border-[#0F627A] min-h-[44px]';
+  'w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-[#0B1D2E] transition-colors hover:border-slate-300 focus:border-[#0B6B7C] focus:ring-2 focus:ring-[#0B6B7C]/15 focus:outline-none min-h-[44px]';
 
 export const textareaCls =
-  'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-[#0F1F33] placeholder:text-slate-400 focus:border-[#0F627A]';
+  'w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-[#0B1D2E] placeholder:text-slate-400 transition-colors hover:border-slate-300 focus:border-[#0B6B7C] focus:ring-2 focus:ring-[#0B6B7C]/15 focus:outline-none';
 
 export function PageHeader({
   title,
@@ -238,10 +248,12 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mb-6 flex flex-col gap-3 border-b border-slate-200/80 pb-5 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <h1 className="text-xl font-bold tracking-tight text-[#0F1F33] sm:text-2xl">{title}</h1>
-        {description && <p className="mt-1 max-w-2xl text-sm text-slate-600">{description}</p>}
+        <h1 className="font-display text-2xl font-semibold tracking-tight text-[#0B1D2E] text-balance sm:text-[26px]">
+          {title}
+        </h1>
+        {description && <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-600">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
     </div>
@@ -262,11 +274,17 @@ export function Panel({
   className?: string;
 }) {
   return (
-    <section className={`rounded-xl border border-slate-200 bg-white p-5 sm:p-6 ${className}`}>
+    <section
+      className={`rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(11,29,46,0.04)] sm:p-6 ${className}`}
+    >
       {(title || actions) && (
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            {title && <h2 className="text-base font-semibold text-[#0F1F33]">{title}</h2>}
+            {title && (
+              <h2 className="font-display text-[17px] font-semibold tracking-tight text-[#0B1D2E]">
+                {title}
+              </h2>
+            )}
             {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
           </div>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -281,15 +299,26 @@ export function StatCard({
   label,
   value,
   meta,
+  icon: Icon,
 }: {
   label: string;
   value: string | number;
   meta?: string;
+  icon?: React.ComponentType<{ className?: string }>;
 }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
-      <p className="text-xs font-medium text-slate-500">{label}</p>
-      <p className="mt-1.5 text-2xl font-bold tracking-tight text-[#0F1F33] tabular-nums">{value}</p>
+    <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(11,29,46,0.04)] transition-colors duration-150 hover:border-slate-300">
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-xs font-medium text-slate-500">{label}</p>
+        {Icon && (
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#F1F5F8] text-[#0B6B7C]">
+            <Icon className="h-3.5 w-3.5" />
+          </span>
+        )}
+      </div>
+      <p className="mt-2 font-display text-2xl font-semibold tracking-tight text-[#0B1D2E] tabular-nums">
+        {value}
+      </p>
       {meta && <p className="mt-1 text-xs text-slate-500">{meta}</p>}
     </div>
   );
@@ -305,10 +334,10 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/60 px-6 py-10 text-center">
-      <p className="text-sm font-semibold text-[#0F1F33]">{title}</p>
-      <p className="mx-auto mt-1 max-w-md text-xs text-slate-600">{description}</p>
-      {action && <div className="mt-4 flex justify-center">{action}</div>}
+    <div className="rounded-2xl border border-dashed border-slate-300 bg-[#F8FAFC] px-6 py-12 text-center">
+      <p className="font-display text-base font-semibold text-[#0B1D2E]">{title}</p>
+      <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-slate-600">{description}</p>
+      {action && <div className="mt-5 flex justify-center">{action}</div>}
     </div>
   );
 }
@@ -325,14 +354,14 @@ export function DataTable({
   numericCols?: number[];
 }) {
   return (
-    <div className="w-full overflow-x-auto rounded-lg border border-slate-200">
+    <div className="w-full overflow-x-auto rounded-xl border border-slate-200/80">
       <table className="w-full min-w-[540px] border-collapse bg-white text-left text-sm">
-        <thead className="bg-slate-50">
+        <thead className="bg-[#F6F8FA]">
           <tr>
             {headers.map((h, i) => (
               <th
                 key={h + i}
-                className={`border-b border-slate-200 px-3.5 py-2.5 text-xs font-semibold text-slate-700 whitespace-nowrap ${
+                className={`border-b border-slate-200/80 px-4 py-3 text-xs font-semibold text-slate-600 whitespace-nowrap ${
                   numericCols.includes(i) ? 'text-right' : ''
                 }`}
               >
@@ -344,17 +373,17 @@ export function DataTable({
         <tbody className="divide-y divide-slate-100">
           {rows.length === 0 ? (
             <tr>
-              <td colSpan={headers.length} className="px-3.5 py-6 text-center text-xs text-slate-500">
+              <td colSpan={headers.length} className="px-4 py-8 text-center text-xs text-slate-500">
                 {emptyText}
               </td>
             </tr>
           ) : (
             rows.map((row, ri) => (
-              <tr key={ri} className="hover:bg-slate-50/80">
+              <tr key={ri} className="transition-colors hover:bg-[#F5F9FB]">
                 {row.map((cell, ci) => (
                   <td
                     key={ci}
-                    className={`px-3.5 py-2.5 text-sm text-slate-800 align-middle ${
+                    className={`px-4 py-3 text-sm text-slate-800 align-middle ${
                       numericCols.includes(ci) ? 'text-right tabular-nums font-mono text-xs' : ''
                     }`}
                   >

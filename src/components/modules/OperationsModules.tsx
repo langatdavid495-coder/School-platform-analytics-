@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Printer } from 'lucide-react';
 import { appendAudit, canManageSchool, getAccessibleClasses, getAccessibleStudents, uid } from '../../lib/storage';
 import { SchoolData, SessionIdentity, TERMS } from '../../types/kirwa';
@@ -44,6 +44,93 @@ export function FeesModule({
   const [mpesaAmount, setMpesaAmount] = useState('');
   const [mpesaAccount, setMpesaAccount] = useState('');
   const [mpesaStatus, setMpesaStatus] = useState('');
+  const [mpesaBusy, setMpesaBusy] = useState(false);
+  const [mpesaServerInfo, setMpesaServerInfo] = useState<{
+    configured: boolean;
+    env?: string;
+    shortcode?: string | null;
+    missing?: string[];
+  } | null>(null);
+
+  const [paystackInfo, setPaystackInfo] = useState<{
+    configured: boolean;
+    mode: 'live' | 'test' | 'unconfigured';
+  } | null>(null);
+  const [psPhone, setPsPhone] = useState('');
+  const [psEmail, setPsEmail] = useState('');
+  const [psAmount, setPsAmount] = useState('');
+  const [psAccount, setPsAccount] = useState('');
+  const [psBusy, setPsBusy] = useState(false);
+  const [psVerifying, setPsVerifying] = useState(false);
+  const [psStatus, setPsStatus] = useState('');
+  const [psReference, setPsReference] = useState('');
+  const [psCheckoutUrl, setPsCheckoutUrl] = useState('');
+  const [psVerified, setPsVerified] = useState<{
+    reference: string;
+    amountKes: number;
+    channel: string;
+    receipt: string;
+    accountRef: string;
+  } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/paystack/status')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && data) setPaystackInfo(data);
+      })
+      .catch(() => undefined);
+    fetch('/api/mpesa/status')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && data) setMpesaServerInfo(data);
+      })
+      .catch(() => undefined);
+    fetch('/api/mpesa/prewarm').catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!psReference || psVerified) return;
+    let cancelled = false;
+    let attempts = 0;
+    const timer = setInterval(async () => {
+      attempts += 1;
+      if (cancelled || attempts > 20) {
+        clearInterval(timer);
+        return;
+      }
+      try {
+        const res = await fetch(`/api/paystack/verify/${encodeURIComponent(psReference)}`);
+        const data = await res.json().catch(() => ({}));
+        if (cancelled || !res.ok) return;
+        if (data.status === 'success') {
+          clearInterval(timer);
+          setPsVerified({
+            reference: data.reference || psReference,
+            amountKes: Number(data.amountKes || psAmount || 0),
+            channel: String(data.channel || 'paystack'),
+            receipt: String(data.receipt || data.reference || psReference),
+            accountRef: psAccount.trim(),
+          });
+          setPsStatus(`Payment confirmed! Receipt ${data.receipt || data.reference} — KSh ${Number(data.amountKes || 0).toLocaleString('en-KE')}.`);
+          toast('Paystack payment confirmed.', 'success');
+        } else if (data.status === 'failed') {
+          clearInterval(timer);
+          setPsStatus(data.gatewayResponse || 'Payment failed. Please try again.');
+        }
+      } catch {
+        // Keep polling on transient network error
+      }
+    }, 3000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [psReference, psVerified, psAmount, psAccount, toast]);
 
   const matches = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -123,37 +210,206 @@ export function FeesModule({
   }
 
   async function requestMpesa() {
-    const endpoint = school.fees.mpesaEndpoint;
-    if (!endpoint) {
-      toast('Configure the HTTPS payment endpoint first.', 'error');
-      return;
-    }
     const amount = Number(mpesaAmount);
-    if (!/^(\+?254|0)7\d{8}$/.test(mpesaPhone.trim()) || !Number.isInteger(amount) || amount < 1 || !mpesaAccount.trim()) {
-      toast('Enter a valid Kenyan phone number, whole amount, and ADM reference.', 'error');
+    if (!/^(\+?254|0)[17]\d{8}$/.test(mpesaPhone.trim()) || !Number.isInteger(amount) || amount < 1 || !mpesaAccount.trim()) {
+      toast('Enter a valid Kenyan phone number (07/01XXXXXXXX), whole amount, and ADM reference.', 'error');
       return;
     }
-    setMpesaStatus('Contacting payment server...');
+    const targetUrl =
+      school.fees.mpesaEndpoint && /^https:\/\/.+/i.test(school.fees.mpesaEndpoint)
+        ? school.fees.mpesaEndpoint
+        : '/api/mpesa/stk-push';
+    setMpesaBusy(true);
+    setMpesaStatus('Sending STK Push prompt...');
     try {
-      const res = await fetch(endpoint, {
+      const res = await fetch(targetUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           phone: mpesaPhone.trim(),
           amount,
           accountReference: mpesaAccount.trim(),
-          description: 'School fees payment',
+          description: `Fees ${mpesaAccount.trim()}`,
           schoolCode: school.code,
         }),
       });
       const data = await res.json().catch(() => ({}));
-      setMpesaStatus(
-        data.message ||
-          (res.ok ? 'STK push accepted. Complete payment on your phone.' : 'Payment server rejected the request.'),
-      );
+      if (res.ok) {
+        const msg =
+          data.message ||
+          `STK Push sent! CheckoutRequestID: ${data.checkoutRequestId || 'pending'}. Complete payment on the phone.`;
+        setMpesaStatus(msg);
+        toast('M-Pesa STK prompt sent.', 'success');
+      } else {
+        const msg = data.error || data.message || 'Payment server rejected the request.';
+        setMpesaStatus(msg);
+        toast(res.status === 503 ? 'M-Pesa keys not yet configured.' : 'STK Push failed.', 'error');
+      }
     } catch {
-      setMpesaStatus('Could not reach the payment server. Check the HTTPS endpoint and connection.');
+      setMpesaStatus('Could not reach the payment server. Check your connection and endpoint.');
+    } finally {
+      setMpesaBusy(false);
     }
+  }
+
+  async function startPaystackMpesa() {
+    const amount = Number(psAmount);
+    if (!/^(\+?254|0)?[17]\d{8}$/.test(psPhone.trim().replace(/\s+/g, ''))) {
+      toast('Enter a valid Kenyan phone number (e.g. 0712345678).', 'error');
+      return;
+    }
+    if (!Number.isInteger(amount) || amount < 1 || amount > 500000) {
+      toast('Enter a whole KES amount between 1 and 500,000.', 'error');
+      return;
+    }
+    setPsBusy(true);
+    setPsVerified(null);
+    setPsCheckoutUrl('');
+    setPsStatus('Sending M-Pesa prompt via Paystack…');
+    try {
+      const res = await fetch('/api/paystack/charge-mpesa', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: psPhone.trim(),
+          email: psEmail.trim(),
+          amount,
+          accountRef: psAccount.trim() || 'SCHOOLFEE',
+          description: `Fees ${psAccount.trim() || school.code}`,
+          schoolCode: school.code,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.reference) {
+        setPsReference(data.reference);
+        setPsStatus(
+          data.displayText ||
+            `M-Pesa prompt sent (Ref: ${data.reference}). Waiting for PIN confirmation…`,
+        );
+        toast('M-Pesa prompt sent via Paystack.', 'success');
+      } else {
+        setPsStatus(data.error || 'Could not send Paystack M-Pesa prompt.');
+        toast(res.status === 503 ? 'Paystack key not added yet.' : 'Paystack request failed.', 'error');
+      }
+    } catch {
+      setPsStatus('Could not reach the payment server. Check your connection.');
+    } finally {
+      setPsBusy(false);
+    }
+  }
+
+  async function startPaystackCheckout() {
+    const amount = Number(psAmount);
+    if (!Number.isInteger(amount) || amount < 1 || amount > 500000) {
+      toast('Enter a whole KES amount between 1 and 500,000.', 'error');
+      return;
+    }
+    setPsBusy(true);
+    setPsVerified(null);
+    setPsStatus('Creating Paystack checkout link…');
+    try {
+      const res = await fetch('/api/paystack/initialize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: psEmail.trim(),
+          amount,
+          accountRef: psAccount.trim() || 'SCHOOLFEE',
+          description: `Fees ${psAccount.trim() || school.code}`,
+          schoolCode: school.code,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && typeof data.authorizationUrl === 'string' && /^https:\/\//i.test(data.authorizationUrl)) {
+        setPsReference(data.reference || '');
+        setPsCheckoutUrl(data.authorizationUrl);
+        setPsStatus(`Checkout link ready (Ref: ${data.reference}). Open the link to pay by M-Pesa or Card.`);
+        toast('Paystack checkout link created.', 'success');
+      } else {
+        setPsStatus(data.error || 'Could not create Paystack checkout link.');
+        toast(res.status === 503 ? 'Paystack key not added yet.' : 'Checkout failed.', 'error');
+      }
+    } catch {
+      setPsStatus('Could not reach the payment server. Check your connection.');
+    } finally {
+      setPsBusy(false);
+    }
+  }
+
+  async function verifyPaystackNow() {
+    if (!psReference) return;
+    setPsVerifying(true);
+    try {
+      const res = await fetch(`/api/paystack/verify/${encodeURIComponent(psReference)}`);
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.status === 'success') {
+        setPsVerified({
+          reference: data.reference || psReference,
+          amountKes: Number(data.amountKes || psAmount || 0),
+          channel: String(data.channel || 'paystack'),
+          receipt: String(data.receipt || data.reference || psReference),
+          accountRef: psAccount.trim(),
+        });
+        setPsStatus(
+          `Payment confirmed! Receipt ${data.receipt || data.reference} — KSh ${Number(data.amountKes || 0).toLocaleString('en-KE')}.`,
+        );
+        toast('Paystack payment verified.', 'success');
+      } else {
+        setPsStatus(
+          data.error ||
+            data.gatewayResponse ||
+            `Current status: ${data.status || 'pending'}. Try again in a few seconds.`,
+        );
+      }
+    } catch {
+      setPsStatus('Could not verify payment right now. Please try again.');
+    } finally {
+      setPsVerifying(false);
+    }
+  }
+
+  function recordVerifiedPaystack() {
+    if (!psVerified) return;
+    if (school.fees.payments.some((p) => p.ref === psVerified.reference || p.ref === psVerified.receipt)) {
+      toast('This payment is already recorded in the ledger.', 'info');
+      return;
+    }
+    const target =
+      students.find((s) => s.adm.toLowerCase() === psVerified.accountRef.toLowerCase()) ||
+      students.find((s) => s.adm === payAdm);
+    if (!target) {
+      toast('Select the matching learner in Record Payment above or enter their exact ADM number.', 'error');
+      return;
+    }
+    const methodLabel: 'M-PESA' | 'Bank' = psVerified.channel === 'card' ? 'Bank' : 'M-PESA';
+    const payment = {
+      id: uid('pay'),
+      adm: target.adm,
+      name: target.name,
+      className: target.className,
+      amount: psVerified.amountKes,
+      method: methodLabel,
+      ref: psVerified.receipt || psVerified.reference,
+      date: new Date().toLocaleString(),
+    };
+    const next: SchoolData = {
+      ...school,
+      fees: { ...school.fees, payments: [...school.fees.payments, payment] },
+    };
+    onUpdate(
+      appendAudit(
+        next,
+        session,
+        'Recorded Paystack fee payment',
+        `${target.adm} · KSh ${payment.amount} · ${payment.ref}`,
+      ),
+    );
+    toast('Verified Paystack payment saved.', 'success');
+    openPrint('Official Fee Receipt', <FeeReceiptDocument school={next} payment={payment} />);
+    setPsReference('');
+    setPsCheckoutUrl('');
+    setPsVerified(null);
+    setPsAmount('');
   }
 
   const balances = students.map((st) => {
@@ -305,14 +561,114 @@ export function FeesModule({
       </Panel>
 
       <Panel
-        title="M-PESA STK Push Integration"
-        subtitle="Connects only to your school's HTTPS backend endpoint. Never store Daraja secrets in the browser."
+        title="Paystack Payments (M-Pesa & Cards)"
+        subtitle={
+          paystackInfo?.configured
+            ? `Connected in ${paystackInfo.mode === 'live' ? 'Live' : 'Test'} Mode. Collect fees by instant M-Pesa prompt or card checkout.`
+            : 'Add PAYSTACK_SECRET_KEY (your sk_test_ or sk_live_ key from Paystack Dashboard) in Settings > Secrets to activate.'
+        }
+      >
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="Phone Number (for M-Pesa)">
+            <input
+              className={`${inputCls} font-mono`}
+              value={psPhone}
+              onChange={(e) => setPsPhone(e.target.value)}
+              placeholder="07XXXXXXXX"
+            />
+          </Field>
+          <Field label="Amount (KSh)">
+            <input
+              className={`${inputCls} font-mono`}
+              type="number"
+              min={1}
+              max={500000}
+              value={psAmount}
+              onChange={(e) => setPsAmount(e.target.value)}
+              placeholder="e.g. 1500"
+            />
+          </Field>
+          <Field label="ADM / Account Ref">
+            <input
+              className={inputCls}
+              value={psAccount}
+              onChange={(e) => setPsAccount(e.target.value)}
+              placeholder="e.g. ADM1024"
+            />
+          </Field>
+          <Field label="Payer Email (optional)">
+            <input
+              className={inputCls}
+              type="email"
+              value={psEmail}
+              onChange={(e) => setPsEmail(e.target.value)}
+              placeholder="parent@example.com"
+            />
+          </Field>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-2.5">
+          <Button onClick={startPaystackMpesa} disabled={psBusy}>
+            {psBusy ? 'Working…' : 'Send M-Pesa Prompt (Paystack)'}
+          </Button>
+          <Button variant="secondary" onClick={startPaystackCheckout} disabled={psBusy}>
+            Pay with Card / M-Pesa Link
+          </Button>
+          {psReference && !psVerified && (
+            <Button variant="ghost" onClick={verifyPaystackNow} disabled={psVerifying}>
+              {psVerifying ? 'Checking…' : 'Verify Status'}
+            </Button>
+          )}
+          {psCheckoutUrl && /^https:\/\//i.test(psCheckoutUrl) && (
+            <a
+              href={psCheckoutUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center rounded-xl border border-emerald-600 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+            >
+              Open Paystack Checkout
+            </a>
+          )}
+        </div>
+
+        {psStatus && (
+          <p
+            className={`mt-3 rounded-xl border px-3 py-2 text-xs ${
+              psVerified
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                : 'border-slate-200 bg-slate-50 text-slate-700'
+            }`}
+          >
+            {psStatus}
+          </p>
+        )}
+
+        {psVerified && canEdit && (
+          <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3.5 py-2.5">
+            <span className="text-xs text-emerald-900">
+              Verified Ref: <strong className="font-mono">{psVerified.receipt}</strong> · KSh{' '}
+              <strong>{psVerified.amountKes.toLocaleString('en-KE')}</strong>
+            </span>
+            <Button variant="success" size="sm" onClick={recordVerifiedPaystack}>
+              Record in Fee Ledger &amp; Print Receipt
+            </Button>
+          </div>
+        )}
+      </Panel>
+
+      <Panel
+        title="M-PESA Daraja STK Push (Optional)"
+        subtitle={
+          mpesaServerInfo?.configured
+            ? `Built-in Daraja API ready (${mpesaServerInfo.env || 'sandbox'} · Shortcode ${mpesaServerInfo.shortcode || '—'}).`
+            : 'Uses the built-in server route /api/mpesa/stk-push. Add MPESA_* secrets in Settings > Secrets to activate live prompts, or supply a custom HTTPS endpoint below.'
+        }
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
           {canEdit && (
             <div className="sm:col-span-2 lg:col-span-4 flex flex-col gap-2 sm:flex-row sm:items-end">
               <div className="flex-1">
-                <Field label="HTTPS Payment Server Endpoint">
+                <Field label="Optional Custom HTTPS Endpoint (leave blank for built-in server route)">
                   <input
                     className={inputCls}
                     type="url"
@@ -351,9 +707,15 @@ export function FeesModule({
               onChange={(e) => setMpesaAccount(e.target.value)}
             />
           </Field>
-          <Button onClick={requestMpesa}>Send STK Prompt</Button>
+          <Button onClick={requestMpesa} disabled={mpesaBusy}>
+            {mpesaBusy ? 'Sending…' : 'Send STK Prompt'}
+          </Button>
         </div>
-        {mpesaStatus && <p className="mt-3 text-xs text-slate-600">{mpesaStatus}</p>}
+        {mpesaStatus && (
+          <p className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700">
+            {mpesaStatus}
+          </p>
+        )}
       </Panel>
     </div>
   );

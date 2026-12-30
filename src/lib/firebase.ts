@@ -1,7 +1,9 @@
 import { initializeApp } from 'firebase/app';
 import {
   GoogleAuthProvider,
+  browserLocalPersistence,
   getAuth,
+  setPersistence,
   signInWithPopup,
   signOut,
 } from 'firebase/auth';
@@ -84,6 +86,9 @@ export async function testConnection(): Promise<void> {
 }
 
 void testConnection();
+
+// Ensure local persistence so users stay signed in across browser sessions on the same device
+void setPersistence(auth, browserLocalPersistence).catch(() => undefined);
 
 export async function signInWithGoogle() {
   return signInWithPopup(auth, googleProvider);

@@ -14,11 +14,12 @@ import {
   FileSpreadsheet,
   FileText,
   GraduationCap,
-  HelpCircle,
   Home,
+  IdCard,
   LayoutGrid,
   LogOut,
   Menu,
+  MessageCircle,
   MessageSquare,
   Package,
   RefreshCw,
@@ -26,12 +27,16 @@ import {
   School,
   Search,
   Shield,
+  Sparkles,
+  TrendingUp,
   Users,
+  Video,
   Wallet,
   X,
 } from 'lucide-react';
 import { AuthView } from './components/AuthView';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { KirwaLogo } from './components/KirwaLogo';
 import { DashboardModule } from './components/modules/DashboardModule';
 import {
   CompetenciesModule,
@@ -39,13 +44,18 @@ import {
   OnlineExamsModule,
   SchemeOfWorkModule,
 } from './components/modules/LearningModules';
+import { KirwaAIChatModule } from './components/modules/KirwaAIChatModule';
+import { KirwaMeetModule } from './components/modules/KirwaMeetModule';
+import { ExamSetterModule } from './components/modules/ExamSetterModule';
+import { ProgressTrendsModule } from './components/modules/ProgressTrendsModule';
+import { CardsPassesModule } from './components/modules/CardsPassesModule';
+import { OfflineIndicator, PWAInstallButton } from './components/PWAControls';
 import {
   AuditLogModule,
   BackupModule,
   CalendarModule,
   CertificatesModule,
   CommunicationModule,
-  DataAssistantModule,
   GradingSettingsModule,
   IntelligenceModule,
   InventoryModule,
@@ -75,6 +85,8 @@ import {
   loadSchoolFromCloud,
   loadUserMemberships,
   setDefaultSchoolId,
+  subscribeExams,
+  subscribeGradeReleases,
   subscribeSchoolMember,
   subscribeUserMemberships,
   syncSchoolDiff,
@@ -99,12 +111,16 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { id: 'dashboard', label: 'Dashboard', group: 'Overview', icon: Home },
   { id: 'intelligence', label: 'Intelligence Centre', group: 'Overview', icon: Activity },
+  { id: 'assistant', label: 'Kirwa AI', group: 'Overview', icon: MessageCircle },
+  { id: 'meet', label: 'Kirwa Meet', group: 'Overview', icon: Video },
   { id: 'setup', label: 'School Setup', group: 'Academics', icon: School },
   { id: 'students', label: 'Students', group: 'Academics', icon: Users },
   { id: 'staff', label: 'Staff & Accounts', group: 'Academics', icon: Shield },
   { id: 'exams', label: 'Assessments', group: 'Academics', icon: ClipboardCheck },
+  { id: 'examSetter', label: 'AI Exam Setter', group: 'Academics', icon: Sparkles },
   { id: 'results', label: 'Results & Marks', group: 'Academics', icon: BarChart3 },
   { id: 'reports', label: 'Reports & Merit', group: 'Academics', icon: FileSpreadsheet },
+  { id: 'progressTrends', label: 'Progress Trends', group: 'Academics', icon: TrendingUp },
   { id: 'fees', label: 'Fees', group: 'Operations', icon: Wallet },
   { id: 'attendance', label: 'Attendance', group: 'Operations', icon: CheckSquare },
   { id: 'payroll', label: 'Payroll', group: 'Operations', icon: LayoutGrid },
@@ -121,10 +137,10 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'promotion', label: 'Class Promotion', group: 'Administration', icon: ArrowUpRight },
   { id: 'transfers', label: 'Transfers', group: 'Administration', icon: ArrowLeftRight },
   { id: 'certificates', label: 'Certificates', group: 'Administration', icon: Award },
+  { id: 'cards', label: 'ID & Exam Cards', group: 'Administration', icon: IdCard },
   { id: 'grading', label: 'Grading Settings', group: 'System', icon: Scale },
   { id: 'teacherAnalytics', label: 'Teacher Analysis', group: 'System', icon: BarChart3 },
   { id: 'audit', label: 'Audit Log', group: 'System', icon: Shield },
-  { id: 'assistant', label: 'Data Assistant', group: 'System', icon: HelpCircle },
   { id: 'network', label: 'Multi-School', group: 'System', icon: School },
   { id: 'backup', label: 'Backup & Restore', group: 'System', icon: DatabaseBackup },
 ];
@@ -145,13 +161,39 @@ function KirwaApp() {
   const [section, setSection] = useState<NavSection>('dashboard');
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [initialMeetCode, setInitialMeetCode] = useState<string>(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('meet') || '';
+    } catch {
+      return '';
+    }
+  });
 
   const schoolRef = useRef<SchoolData | null>(null);
+  const initialMeetCodeRef = useRef<string>(initialMeetCode);
   const syncChainRef = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
     schoolRef.current = school;
   }, [school]);
+
+  useEffect(() => {
+    initialMeetCodeRef.current = initialMeetCode;
+  }, [initialMeetCode]);
+
+  const handleConsumeInitialMeetCode = useCallback(() => {
+    setInitialMeetCode('');
+    initialMeetCodeRef.current = '';
+    try {
+      if (window.location.search.includes('meet=')) {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('meet');
+        window.history.replaceState({}, '', url.toString());
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
 
   // Surface async Firestore permission errors to ErrorBoundary.
   if (fatalError) {
@@ -182,7 +224,7 @@ function KirwaApp() {
         setSchool(loaded);
         schoolRef.current = loaded;
         setSession(sess);
-        setSection(getDefaultSectionForRole(m.role));
+        setSection(initialMeetCodeRef.current ? 'meet' : getDefaultSectionForRole(m.role));
         void setDefaultSchoolId(fbUser.uid, m.schoolId).catch(() => undefined);
       } catch (err) {
         if (err instanceof Error && err.message.startsWith('{')) {
@@ -349,6 +391,78 @@ function KirwaApp() {
     }
   }, [session, section]);
 
+  // Real-time sync for official grade releases and exam release flags across all panels
+  const seenReleaseKeysRef = useRef<Set<string>>(new Set());
+  const releasesPrimedRef = useRef<boolean>(false);
+  const activeRole = session?.role;
+  const activeStaffClass = session?.staffClass || '';
+
+  useEffect(() => {
+    if (!activeSchoolId || !activeRole) {
+      seenReleaseKeysRef.current.clear();
+      releasesPrimedRef.current = false;
+      return;
+    }
+
+    seenReleaseKeysRef.current = new Set(
+      (schoolRef.current?.gradeReleases || []).map((r) => `${r.key}|${r.createdAt}`),
+    );
+    releasesPrimedRef.current = false;
+
+    const unsubReleases = subscribeGradeReleases(activeSchoolId, (liveReleases) => {
+      if (releasesPrimedRef.current) {
+        const newlyAdded = liveReleases.filter(
+          (r) => !seenReleaseKeysRef.current.has(`${r.key}|${r.createdAt}`),
+        );
+        if (newlyAdded.length > 0) {
+          const relevant =
+            activeRole === 'CT' && activeStaffClass
+              ? newlyAdded.filter((r) => r.classNames.includes(activeStaffClass))
+              : ['HOE', 'HOS', 'PRINCIPAL', 'DEPUTY', 'HOD', 'CT'].includes(activeRole)
+                ? newlyAdded
+                : [];
+          if (relevant.length > 0) {
+            const first = relevant[0];
+            const label = first.mode === 'combined' ? `${first.term} Combined` : first.exam;
+            toast(
+              activeRole === 'CT'
+                ? `Results released for ${activeStaffClass || first.grade} (${label}). Report forms & merit list are ready.`
+                : `Official release published: ${first.grade} (${label}). Releasing form is ready.`,
+              'success',
+            );
+          }
+        }
+      }
+      seenReleaseKeysRef.current = new Set(liveReleases.map((r) => `${r.key}|${r.createdAt}`));
+      releasesPrimedRef.current = true;
+
+      setSchool((prev) => {
+        if (!prev) return prev;
+        if (JSON.stringify(prev.gradeReleases) === JSON.stringify(liveReleases)) return prev;
+        const next = { ...prev, gradeReleases: liveReleases };
+        schoolRef.current = next;
+        saveSchool(next);
+        return next;
+      });
+    });
+
+    const unsubExams = subscribeExams(activeSchoolId, (liveExams) => {
+      setSchool((prev) => {
+        if (!prev) return prev;
+        if (JSON.stringify(prev.exams) === JSON.stringify(liveExams)) return prev;
+        const next = { ...prev, exams: liveExams };
+        schoolRef.current = next;
+        saveSchool(next);
+        return next;
+      });
+    });
+
+    return () => {
+      unsubReleases();
+      unsubExams();
+    };
+  }, [activeRole, activeSchoolId, activeStaffClass, toast]);
+
   const handleUpdateSchool = useCallback(
     (next: SchoolData) => {
       const prev = schoolRef.current;
@@ -393,6 +507,18 @@ function KirwaApp() {
     }
   }, [activeSchoolId, session, toast, user]);
 
+  // Automatic background sync when connectivity returns
+  useEffect(() => {
+    const onOnline = () => {
+      if (user && activeSchoolId && session) {
+        toast('Back online — syncing latest school data...', 'info');
+        void handleRefreshSchool();
+      }
+    };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [activeSchoolId, handleRefreshSchool, session, toast, user]);
+
   const handleSwitchSchool = useCallback(() => {
     try {
       localStorage.removeItem(LAST_SCHOOL_KEY);
@@ -431,15 +557,15 @@ function KirwaApp() {
 
   if (!authReady || (user && loadingSchool && !school)) {
     return (
-      <div className="min-h-screen bg-[#F5F7FA] flex items-center justify-center p-6">
-        <div className="flex flex-col items-center gap-3 text-center">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#0F627A] text-sm font-bold text-white">
-            KA
+      <div className="min-h-screen bg-[#F3F6F9] flex items-center justify-center p-6">
+        <div className="animate-soft-in flex flex-col items-center gap-3.5 text-center">
+          <KirwaLogo size="lg" />
+          <div>
+            <p className="font-display text-base font-semibold text-[#0B1D2E]">Kirwa Analytics</p>
+            <p className="mt-0.5 text-xs text-slate-500">
+              {loadingSchool ? 'Loading your school workspace...' : 'Checking sign-in status...'}
+            </p>
           </div>
-          <p className="text-sm font-semibold text-[#0F1F33]">Kirwa Analytics</p>
-          <p className="text-xs text-slate-500">
-            {loadingSchool ? 'Loading your school from Firebase...' : 'Checking sign-in status...'}
-          </p>
         </div>
       </div>
     );
@@ -518,10 +644,14 @@ function KirwaApp() {
         );
       case 'exams':
         return <ExamsModule school={school} session={session} onUpdate={handleUpdateSchool} />;
+      case 'examSetter':
+        return <ExamSetterModule school={school} session={session} />;
       case 'results':
         return <ResultsModule school={school} session={session} onUpdate={handleUpdateSchool} />;
       case 'reports':
         return <ReportsMeritModule school={school} session={session} onUpdate={handleUpdateSchool} />;
+      case 'progressTrends':
+        return <ProgressTrendsModule school={school} session={session} />;
       case 'fees':
         return <FeesModule school={school} session={session} onUpdate={handleUpdateSchool} />;
       case 'attendance':
@@ -554,6 +684,8 @@ function KirwaApp() {
         return <TransfersModule school={school} session={session} onUpdate={handleUpdateSchool} />;
       case 'certificates':
         return <CertificatesModule school={school} session={session} />;
+      case 'cards':
+        return <CardsPassesModule school={school} session={session} />;
       case 'grading':
         return <GradingSettingsModule school={school} session={session} onUpdate={handleUpdateSchool} />;
       case 'teacherAnalytics':
@@ -561,7 +693,16 @@ function KirwaApp() {
       case 'audit':
         return <AuditLogModule school={school} />;
       case 'assistant':
-        return <DataAssistantModule school={school} session={session} />;
+        return <KirwaAIChatModule school={school} session={session} />;
+      case 'meet':
+        return (
+          <KirwaMeetModule
+            school={school}
+            session={session}
+            initialMeetCode={initialMeetCode}
+            onConsumeInitialCode={handleConsumeInitialMeetCode}
+          />
+        );
       case 'network':
         return <NetworkModule />;
       case 'backup':
@@ -578,34 +719,39 @@ function KirwaApp() {
     }
   };
 
+  const userInitials = (session.name || session.email || 'U')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join('');
+
   return (
-    <div className="min-h-screen bg-[#F5F7FA] flex">
+    <div className="min-h-screen bg-[#F3F6F9] flex">
       {/* Mobile Sidebar Backdrop */}
       {mobileMenuOpen && (
         <div
-          className="no-print fixed inset-0 z-40 bg-[#0F1F33]/50 lg:hidden"
+          className="no-print fixed inset-0 z-40 bg-[#0B1D2E]/55 backdrop-blur-[2px] lg:hidden"
           onClick={() => setMobileMenuOpen(false)}
         />
       )}
 
       {/* Sidebar */}
       <aside
-        className={`no-print fixed inset-y-0 left-0 z-50 flex w-[260px] flex-col bg-[#0F1F33] text-slate-200 transition-transform duration-150 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 ${
+        className={`no-print fixed inset-y-0 left-0 z-50 flex w-[264px] flex-col bg-gradient-to-b from-[#0B1D2E] via-[#0E2438] to-[#081724] text-slate-200 shadow-xl transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 lg:shadow-none ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0F627A] text-xs font-bold text-white">
-              KA
-            </div>
-            <span className="truncate text-sm font-bold tracking-tight text-white">
+            <KirwaLogo size="sm" tone="teal" />
+            <span className="truncate font-display text-[15px] font-semibold tracking-tight text-white">
               Kirwa Analytics
             </span>
           </div>
           <button
             type="button"
-            className="rounded-md p-1.5 text-slate-400 hover:bg-white/10 hover:text-white lg:hidden"
+            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-white/10 hover:text-white lg:hidden"
             onClick={() => setMobileMenuOpen(false)}
             aria-label="Close navigation menu"
           >
@@ -613,10 +759,10 @@ function KirwaApp() {
           </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+        <nav className="sidebar-scroll flex-1 overflow-y-auto px-3 py-4 space-y-5">
           {Object.entries(groupedNav).map(([group, items]) => (
             <div key={group}>
-              <p className="mb-1.5 px-2.5 text-[11px] font-semibold text-slate-400">{group}</p>
+              <p className="mb-1.5 px-3 text-[11px] font-medium text-slate-400/90">{group}</p>
               <div className="space-y-0.5">
                 {items.map((item) => {
                   const Icon = item.icon;
@@ -630,13 +776,13 @@ function KirwaApp() {
                         setSearchQuery('');
                         setMobileMenuOpen(false);
                       }}
-                      className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm font-medium transition-colors whitespace-nowrap ${
+                      className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium transition-all duration-150 whitespace-nowrap ${
                         active
-                          ? 'bg-[#0F627A] text-white'
-                          : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                          ? 'bg-[#0B6B7C] text-white shadow-[0_2px_10px_rgba(11,107,124,0.35)] ring-1 ring-white/10'
+                          : 'text-slate-300 hover:bg-white/8 hover:text-white'
                       }`}
                     >
-                      <Icon className="h-4 w-4 shrink-0" />
+                      <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-white' : 'text-slate-400'}`} />
                       <span className="truncate">{item.label}</span>
                     </button>
                   );
@@ -646,18 +792,23 @@ function KirwaApp() {
           ))}
         </nav>
 
-        <div className="border-t border-white/10 p-3">
-          <div className="mb-2 px-2">
-            <p className="truncate text-xs font-semibold text-white">{session.name}</p>
-            <p className="truncate text-[11px] text-slate-400">
-              {ROLE_LABELS[session.role]} · {school.code}
-            </p>
+        <div className="border-t border-white/10 bg-[#081724]/60 p-3.5">
+          <div className="mb-3 flex items-center gap-2.5 px-1">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0B6B7C]/35 text-xs font-semibold text-[#A7E3EE] ring-1 ring-[#0B6B7C]/50">
+              {userInitials}
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-xs font-semibold text-white">{session.name}</p>
+              <p className="truncate text-[11px] text-slate-400">
+                {ROLE_LABELS[session.role]} · {school.code}
+              </p>
+            </div>
           </div>
           <div className="space-y-1.5">
             <button
               type="button"
               onClick={handleSwitchSchool}
-              className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/10 hover:text-white"
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/12 bg-white/5 px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:bg-white/12 hover:text-white"
             >
               <ArrowLeftRight className="h-3.5 w-3.5" />
               Switch / Join School
@@ -665,7 +816,7 @@ function KirwaApp() {
             <button
               type="button"
               onClick={() => void handleLogout()}
-              className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/10 hover:text-white"
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/12 px-3 py-2 text-xs font-medium text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
             >
               <LogOut className="h-3.5 w-3.5" />
               Sign Out
@@ -677,12 +828,12 @@ function KirwaApp() {
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Clean Single-Row Top Bar */}
-        <header className="no-print sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 sm:px-6">
+        <header className="no-print sticky top-0 z-30 flex h-15 items-center justify-between gap-4 border-b border-slate-200/80 bg-white/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="rounded-lg border border-slate-200 p-2 text-slate-700 hover:bg-slate-50 lg:hidden"
+              className="rounded-xl border border-slate-200 bg-white p-2 text-slate-700 transition-colors hover:bg-slate-50 lg:hidden"
               aria-label="Open menu"
             >
               <Menu className="h-4 w-4" />
@@ -690,13 +841,15 @@ function KirwaApp() {
             <div className="flex min-w-0 items-center gap-2 text-sm">
               <span className="hidden truncate text-slate-500 sm:inline">{school.profile.name}</span>
               <span className="hidden text-slate-300 sm:inline">/</span>
-              <span className="truncate font-semibold text-[#0F1F33]">{activeNavItem.label}</span>
+              <span className="truncate font-display font-semibold text-[#0B1D2E]">
+                {activeNavItem.label}
+              </span>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
             <div className="relative hidden sm:block">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <input
                 type="search"
                 value={searchQuery}
@@ -704,16 +857,17 @@ function KirwaApp() {
                   setSearchQuery(e.target.value);
                   if (section !== 'dashboard') setSection('dashboard');
                 }}
-                placeholder="Search learners, fees..."
-                className="w-48 rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#0F627A] focus:bg-white md:w-64"
+                placeholder="Search learners, staff, fees..."
+                className="w-48 rounded-xl border border-slate-200/90 bg-[#F4F7FA] py-2 pl-8.5 pr-3 text-xs text-[#0B1D2E] placeholder:text-slate-400 transition-colors hover:border-slate-300 focus:border-[#0B6B7C] focus:bg-white focus:ring-2 focus:ring-[#0B6B7C]/15 focus:outline-none md:w-64"
               />
             </div>
+            <PWAInstallButton />
             <button
               type="button"
               onClick={() => void handleRefreshSchool()}
               disabled={loadingSchool}
               title="Refresh data from Firebase"
-              className="inline-flex min-h-[36px] items-center justify-center rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-slate-700 hover:bg-slate-50"
+              className="inline-flex min-h-[38px] items-center justify-center rounded-xl border border-slate-200/90 bg-white px-2.5 py-1.5 text-slate-700 shadow-[0_1px_2px_rgba(11,29,46,0.03)] transition-colors hover:border-slate-300 hover:bg-slate-50"
               aria-label="Refresh from Firebase"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loadingSchool ? 'animate-spin' : ''}`} />
@@ -721,7 +875,7 @@ function KirwaApp() {
             <button
               type="button"
               onClick={() => void handleLogout()}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 shadow-[0_1px_2px_rgba(11,29,46,0.03)] transition-colors hover:border-slate-300 hover:bg-slate-50 whitespace-nowrap"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Sign Out</span>
@@ -729,10 +883,13 @@ function KirwaApp() {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          {renderContent()}
+        <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-7">
+          <div key={section} className="animate-soft-in">
+            {renderContent()}
+          </div>
         </main>
       </div>
+      <OfflineIndicator />
     </div>
   );
 }

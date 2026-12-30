@@ -158,7 +158,9 @@ export async function ensureUserProfile(user: User): Promise<string> {
     });
     return '';
   } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, path);
+    // If offline or permission denied, log warning and return gracefully without crashing
+    console.warn('ensureUserProfile offline/network notice:', err);
+    return '';
   }
 }
 
@@ -287,6 +289,65 @@ export function subscribeSchoolMember(
     },
     (err) => {
       console.error('Member status listener error:', `schools/${base.schoolId}/members/${uid}`, err);
+    },
+  );
+}
+
+export function subscribeGradeReleases(
+  schoolId: string,
+  onUpdate: (releases: GradeRelease[]) => void,
+): () => void {
+  const q = query(
+    collection(db, 'schools', schoolId, 'gradeReleases'),
+    where('schoolId', '==', schoolId),
+    limit(100),
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list = snap.docs
+        .map((d) => (d.data().payload || {}) as GradeRelease)
+        .filter((r) => Boolean(r.key && r.grade));
+      list.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+      onUpdate(list);
+    },
+    (err) => {
+      console.error('Grade releases listener error:', `schools/${schoolId}/gradeReleases`, err);
+    },
+  );
+}
+
+export function subscribeExams(
+  schoolId: string,
+  onUpdate: (exams: ExamCycle[]) => void,
+): () => void {
+  const q = query(
+    collection(db, 'schools', schoolId, 'exams'),
+    where('schoolId', '==', schoolId),
+    limit(100),
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list = snap.docs
+        .map((d) => {
+          const e = (d.data().payload || {}) as Partial<ExamCycle>;
+          return {
+            id: e.id || d.id,
+            name: String(e.name || ''),
+            term: String(e.term || 'Term 1'),
+            type: (e.type || 'Regular') as ExamCycle['type'],
+            date: String(e.date || ''),
+            released: Boolean(e.released),
+            releaseDate: e.releaseDate,
+            releasedClasses: Array.isArray(e.releasedClasses) ? e.releasedClasses.map(String) : [],
+          };
+        })
+        .filter((e) => Boolean(e.name));
+      onUpdate(list);
+    },
+    (err) => {
+      console.error('Exams listener error:', `schools/${schoolId}/exams`, err);
     },
   );
 }

@@ -6,6 +6,7 @@ import {
   Copy,
   Download,
   Eye,
+  FileCheck2,
   MessageSquare,
   Printer,
   Send,
@@ -14,14 +15,16 @@ import {
 import {
   SmsTemplateMode,
   buildParentSmsMessage,
+  cohortName,
   computeCohortRows,
   computeGrade,
   computeLearnerFeeBalance,
   computeSubjectBenchmarks,
   downloadCsv,
+  downloadReleaseMeritCsv,
   estimateSmsUnits,
   getPreviousExamNames,
-  groupClassesByCohort,
+  groupClassesByCohortAndSystem,
   normalizeKenyaPhone,
   systemLabel,
 } from '../../lib/grading';
@@ -31,7 +34,10 @@ import {
   LearnerReportDocument,
   MeritBroadsheetTable,
   MeritListDocument,
+  ReleaseFormDocument,
+  ReleaseMeritReportDocument,
 } from '../PrintDocuments';
+import { ReleasedDocumentsPanel } from '../ReleasedDocumentsPanel';
 import {
   Button,
   DataTable,
@@ -86,8 +92,10 @@ export function ReportsMeritModule({
 }) {
   const { toast, openPrint } = useUI();
   const isHoe = ['HOE', 'HOS', 'PRINCIPAL', 'DEPUTY', 'HOD'].includes(session.role);
-  const groups = useMemo(() => groupClassesByCohort(school), [school]);
+  const groups = useMemo(() => groupClassesByCohortAndSystem(school), [school]);
   const cohortKeys = Object.keys(groups);
+  const cbcCohortKeys = cohortKeys.filter((k) => groups[k].system === 'CBC');
+  const s844CohortKeys = cohortKeys.filter((k) => groups[k].system === '844');
   const classNames = useMemo(() => getAccessibleClasses(school, session), [school, session]);
   const examNames = useMemo(() => school.exams.map((e) => e.name), [school.exams]);
   const termList = useMemo(
@@ -119,10 +127,13 @@ export function ReportsMeritModule({
   >([]);
   const [sentMap, setSentMap] = useState<Record<string, boolean>>(() => loadSentMap(school.code));
   const [releasePreviewOpen, setReleasePreviewOpen] = useState(false);
-  const [previewTab, setPreviewTab] = useState<'report' | 'merit'>('report');
+  const [previewTab, setPreviewTab] = useState<'form' | 'report' | 'merit' | 'releaseMerit'>('form');
   const [previewAdm, setPreviewAdm] = useState('');
 
-  const activeCohort = groups[selectedCohort] ? selectedCohort : cohortKeys[0] || '';
+  const activeCohortKey = groups[selectedCohort] ? selectedCohort : cohortKeys[0] || '';
+  const activeCohortObj = activeCohortKey ? groups[activeCohortKey] : null;
+  const activeCohort = activeCohortObj?.grade || '';
+  const activeCohortLabel = activeCohortObj?.label || '';
   const activeClass = school.classes[selectedClass] ? selectedClass : classNames[0] || '';
   const chosenExams = useMemo(() => {
     if (mode === 'end') return exam ? [exam] : [];
@@ -141,12 +152,21 @@ export function ReportsMeritModule({
     if (!activeClass || chosenExams.length === 0) return null;
     const current = computeCohortRows(school, [activeClass], chosenExams);
     const prev = prevExams.length ? computeCohortRows(school, [activeClass], prevExams) : null;
-    return { ...current, prevRows: prev?.rows };
+    const clsSys = school.classes[activeClass]?.system;
+    const gradeTag = cohortName(activeClass);
+    const sameGradeClasses = Object.keys(school.classes).filter(
+      (cn) => school.classes[cn].system === clsSys && cohortName(cn) === gradeTag,
+    );
+    const cohort =
+      sameGradeClasses.length > 1
+        ? computeCohortRows(school, sameGradeClasses, chosenExams)
+        : current;
+    return { ...current, prevRows: prev?.rows, cohortRows: cohort.rows, gradeLabel: gradeTag };
   }, [activeClass, chosenExams, prevExams, school]);
 
-  // Cohort preview computation for HOD / HOE Release Preview Modal
+  // Cohort preview computation for HOD / HOE Release Preview Modal (strictly one grade + one curriculum)
   const releaseCohortData = useMemo(() => {
-    const cns = groups[activeCohort] || [];
+    const cns = activeCohortObj?.classNames || [];
     if (cns.length === 0 || chosenExams.length === 0) return null;
     const current = computeCohortRows(school, cns, chosenExams);
     const prev = prevExams.length ? computeCohortRows(school, cns, prevExams) : null;
@@ -165,7 +185,7 @@ export function ReportsMeritModule({
       validCount: valid.length,
       phonesReady,
     };
-  }, [activeCohort, chosenExams, groups, prevExams, school]);
+  }, [activeCohortObj, chosenExams, prevExams, school]);
 
   function findMissing(cns: string[], exs: string[]) {
     const out: Array<{ cn: string; adm: string; name: string; sub: string; ex: string }> = [];
@@ -198,8 +218,11 @@ export function ReportsMeritModule({
     const firstClsObj = sourceSchool.classes[targetClassNames[0]];
     if (!firstClsObj) return { queue, missingPhones };
 
+    const targetCohortName = cohortName(targetClassNames[0]);
     const cohortNames = Object.keys(sourceSchool.classes).filter(
-      (cn) => sourceSchool.classes[cn].system === firstClsObj.system,
+      (cn) =>
+        sourceSchool.classes[cn].system === firstClsObj.system &&
+        cohortName(cn) === targetCohortName,
     );
     const cohortComputed = computeCohortRows(sourceSchool, cohortNames, chosenExams);
     const cohortValidCount = cohortComputed.rows.filter((x) => x.overall !== null).length || 1;
@@ -269,7 +292,7 @@ export function ReportsMeritModule({
   }
 
   function handleCheckMissing() {
-    const cns = groups[activeCohort] || [];
+    const cns = activeCohortObj?.classNames || [];
     if (cns.length === 0 || chosenExams.length === 0) {
       toast('Select a cohort and an assessment or term first.', 'error');
       return;
@@ -284,11 +307,11 @@ export function ReportsMeritModule({
   }
 
   function handleReleaseGrade() {
-    const cns = groups[activeCohort] || [];
-    if (cns.length === 0 || chosenExams.length === 0) {
-      toast('Select a cohort and assessment first.', 'error');
+    if (!activeCohortObj || activeCohortObj.classNames.length === 0 || chosenExams.length === 0) {
+      toast('Select a grade/form cohort and assessment first.', 'error');
       return;
     }
+    const cns = activeCohortObj.classNames;
     const systems = new Set(cns.map((cn) => school.classes[cn]?.system));
     if (systems.size > 1) {
       toast('A release cannot mix CBC/CBE and 8-4-4 classes.', 'error');
@@ -306,7 +329,7 @@ export function ReportsMeritModule({
       return;
     }
 
-    const key = `${activeCohort}|${mode}|${mode === 'combined' ? term : exam}`;
+    const key = `${activeCohortObj.grade}|${activeCohortObj.system}|${mode}|${mode === 'combined' ? term : exam}`;
     const rec = {
       key,
       grade: activeCohort,
@@ -318,6 +341,8 @@ export function ReportsMeritModule({
       exams: chosenExams,
       learnerCount: computed.rows.length,
       createdAt: new Date().toISOString(),
+      releasedByName: session.name,
+      releasedByRole: session.role,
     };
     const nextReleases = [...school.gradeReleases.filter((r) => r.key !== key), rec];
     const nextExams = school.exams.map((e) =>
@@ -334,7 +359,7 @@ export function ReportsMeritModule({
       { ...school, gradeReleases: nextReleases, exams: nextExams },
       session,
       'Released grade merit list',
-      `${activeCohort} · ${modeLabel}`,
+      `${activeCohortLabel} · ${modeLabel}`,
     );
     onUpdate(next);
 
@@ -343,44 +368,389 @@ export function ReportsMeritModule({
       setSmsQueue(built.queue);
       setMissingPhoneList(built.missingPhones);
       toast(
-        `Released ${activeCohort} & auto-prepared ${built.queue.length} parent SMS message(s).`,
+        `Released ${activeCohortLabel} & auto-prepared ${built.queue.length} parent SMS message(s).`,
         'success',
       );
     } else {
-      toast(`Released official results for ${activeCohort}.`, 'success');
+      toast(`Released official results for ${activeCohortLabel}.`, 'success');
     }
 
     const prevComputed = prevExams.length
       ? computeCohortRows(school, cns, prevExams)
       : null;
+    const benchmarks = computeSubjectBenchmarks(computed.rows, computed.subjects);
+    const valid = computed.rows.filter((r) => r.overall !== null);
+    const cohortMean = valid.length
+      ? valid.reduce((a, r) => a + (r.overall || 0), 0) / valid.length
+      : 0;
+    const releasedAtIso = rec.createdAt;
+    const queuedSummary = autoQueueOnRelease ? buildQueueForClasses(next, cns) : null;
+    const smsUnitsSum = queuedSummary
+      ? queuedSummary.queue.reduce((sum, q) => sum + q.units, 0)
+      : undefined;
+
     setReleasePreviewOpen(false);
     openPrint(
-      `Official Merit List — ${activeCohort}`,
-      <MeritListDocument
-        school={next}
-        title={`Official ${systemLabel(computed.system)} Merit List`}
-        subtitle={`${activeCohort} · ${modeLabel} · Released ${new Date().toLocaleDateString()}`}
-        rows={computed.rows}
-        subjects={computed.subjects}
-        system={computed.system}
-        prevRows={prevComputed?.rows}
-        prevExamLabel={prevExamLabel}
-      />,
+      `Official Release Packet — ${activeCohortLabel}`,
+      <div>
+        <ReleaseFormDocument
+          school={next}
+          gradeLabel={activeCohort}
+          classNames={cns}
+          system={computed.system}
+          modeLabel={modeLabel}
+          examNames={chosenExams}
+          rows={computed.rows}
+          subjects={computed.subjects}
+          prevRows={prevComputed?.rows}
+          prevExamLabel={prevExamLabel}
+          missingCount={0}
+          released
+          releasedAt={releasedAtIso}
+          releasedByName={session.name}
+          releasedByRole={session.role}
+          closingDate={closingDate}
+          openingDate={openingDate}
+          smsReadyCount={queuedSummary?.queue.length}
+          smsUnitsTotal={smsUnitsSum}
+        />
+        <MeritListDocument
+          school={next}
+          title={`Official ${systemLabel(computed.system)} Merit List`}
+          subtitle={`${activeCohort} · ${modeLabel} · Released ${new Date().toLocaleDateString()}`}
+          rows={computed.rows}
+          subjects={computed.subjects}
+          system={computed.system}
+          prevRows={prevComputed?.rows}
+          prevExamLabel={prevExamLabel}
+        />
+        <div className="print-page-break" />
+        {computed.rows.map((row) => {
+          const prevRow = prevComputed?.rows.find((pr) => pr.student.adm === row.student.adm);
+          const prevSubjectMap: Record<string, number | null> = {};
+          prevRow?.subjectMarks.forEach((m) => {
+            prevSubjectMap[m.sub] = m.pct;
+          });
+          return (
+            <LearnerReportDocument
+              key={`${row.className}-${row.student.adm}`}
+              school={next}
+              row={row}
+              classTotal={valid.length || computed.rows.length}
+              cohortPos={row.position}
+              cohortTotal={valid.length || computed.rows.length}
+              classMean={cohortMean}
+              subjectBenchmarks={benchmarks}
+              prevSubjectMap={prevSubjectMap}
+              prevOverall={prevRow?.overall ?? null}
+              modeLabel={modeLabel}
+              examNames={chosenExams}
+              showFees={showFeesOnReport}
+              closingDate={closingDate}
+              openingDate={openingDate}
+            />
+          );
+        })}
+      </div>,
       true,
     );
   }
 
-  function handleOpenReleasePreview() {
-    const cns = groups[activeCohort] || [];
+  function handleOpenReleasePreview(
+    startTab: 'form' | 'report' | 'merit' | 'releaseMerit' = 'form',
+  ) {
+    const cns = activeCohortObj?.classNames || [];
     if (cns.length === 0 || chosenExams.length === 0) {
       toast('Select a grade cohort and an assessment or term first.', 'error');
       return;
     }
     const miss = findMissing(cns, chosenExams);
     setMissingList(miss);
-    setPreviewTab('report');
+    setPreviewTab(startTab);
     setPreviewAdm('');
     setReleasePreviewOpen(true);
+  }
+
+  function handlePrintReleaseMeritReport(scope: 'school' | 'cohort' = 'school') {
+    if (chosenExams.length === 0) {
+      toast('Select an assessment or term first.', 'error');
+      return;
+    }
+    const targetClasses =
+      scope === 'cohort' && activeCohortObj?.classNames.length
+        ? activeCohortObj.classNames
+        : classNames;
+    if (targetClasses.length === 0) {
+      toast('No classes available for Release Merit Report.', 'error');
+      return;
+    }
+    openPrint(
+      `Release Merit Report — ${scope === 'cohort' ? activeCohortLabel : 'All Classes'} — ${modeLabel}`,
+      <ReleaseMeritReportDocument
+        school={school}
+        classNames={targetClasses}
+        examNames={chosenExams}
+        modeLabel={modeLabel}
+        termLabel={mode === 'combined' ? term : school.profile.term}
+        preparedByName={session.name}
+        preparedByRole={session.role}
+        released={school.gradeReleases.some(
+          (r) =>
+            r.mode === mode &&
+            (mode === 'combined' ? r.term === term : r.exam === exam),
+        )}
+      />,
+      true,
+    );
+  }
+
+  function handleExportReleaseMeritCsv(scope: 'school' | 'cohort' = 'school') {
+    if (chosenExams.length === 0) {
+      toast('Select an assessment or term first.', 'error');
+      return;
+    }
+    const targetClasses =
+      scope === 'cohort' && activeCohortObj?.classNames.length
+        ? activeCohortObj.classNames
+        : classNames;
+    if (targetClasses.length === 0) {
+      toast('No classes available to export.', 'error');
+      return;
+    }
+    downloadReleaseMeritCsv(
+      school,
+      targetClasses,
+      chosenExams,
+      modeLabel,
+      mode === 'combined' ? term : school.profile.term,
+    );
+    toast('Release Merit Report CSV downloaded (all sections included).', 'success');
+  }
+
+  function handleAssembleAndPrintFullPacket() {
+    const cns =
+      isHoe && activeCohortObj?.classNames.length
+        ? activeCohortObj.classNames
+        : activeClass
+          ? [activeClass]
+          : [];
+    if (cns.length === 0 || chosenExams.length === 0) {
+      toast('Select a class or grade cohort and assessment first.', 'error');
+      return;
+    }
+    const computed = computeCohortRows(school, cns, chosenExams);
+    if (computed.rows.length === 0) {
+      toast('No learners registered in this selection.', 'error');
+      return;
+    }
+    const miss = findMissing(cns, chosenExams);
+    setMissingList(miss);
+    const prevComputed = prevExams.length ? computeCohortRows(school, cns, prevExams) : null;
+    const benchmarks = computeSubjectBenchmarks(computed.rows, computed.subjects);
+    const valid = computed.rows.filter((r) => r.overall !== null);
+    const cohortMean = valid.length
+      ? valid.reduce((a, r) => a + (r.overall || 0), 0) / valid.length
+      : 0;
+    const gradeLabel = isHoe && activeCohortObj?.classNames.length ? activeCohortObj.grade : activeClass;
+    const existingRelease = school.gradeReleases.find(
+      (r) =>
+        r.grade === gradeLabel &&
+        r.system === computed.system &&
+        r.mode === mode &&
+        (mode === 'combined' ? r.term === term : r.exam === exam),
+    );
+
+    openPrint(
+      `Assembled Report Forms & Releasing Form — ${gradeLabel}`,
+      <div>
+        <ReleaseFormDocument
+          school={school}
+          gradeLabel={gradeLabel}
+          classNames={cns}
+          system={computed.system}
+          modeLabel={modeLabel}
+          examNames={chosenExams}
+          rows={computed.rows}
+          subjects={computed.subjects}
+          prevRows={prevComputed?.rows}
+          prevExamLabel={prevExamLabel}
+          missingCount={miss.length}
+          released={Boolean(existingRelease)}
+          releasedAt={existingRelease?.createdAt || new Date().toISOString()}
+          releasedByName={session.name}
+          releasedByRole={session.role}
+          closingDate={closingDate}
+          openingDate={openingDate}
+        />
+        <MeritListDocument
+          school={school}
+          title={`${systemLabel(computed.system)} Merit List Broadsheet`}
+          subtitle={`${gradeLabel} · ${modeLabel}`}
+          rows={computed.rows}
+          subjects={computed.subjects}
+          system={computed.system}
+          prevRows={prevComputed?.rows}
+          prevExamLabel={prevExamLabel}
+          showClassCol={cns.length > 1}
+        />
+        <div className="print-page-break" />
+        {computed.rows.map((row) => {
+          const prevRow = prevComputed?.rows.find((pr) => pr.student.adm === row.student.adm);
+          const prevSubjectMap: Record<string, number | null> = {};
+          prevRow?.subjectMarks.forEach((m) => {
+            prevSubjectMap[m.sub] = m.pct;
+          });
+          return (
+            <LearnerReportDocument
+              key={`${row.className}-${row.student.adm}`}
+              school={school}
+              row={row}
+              classTotal={valid.length || computed.rows.length}
+              cohortPos={row.position}
+              cohortTotal={valid.length || computed.rows.length}
+              classMean={cohortMean}
+              subjectBenchmarks={benchmarks}
+              prevSubjectMap={prevSubjectMap}
+              prevOverall={prevRow?.overall ?? null}
+              modeLabel={modeLabel}
+              examNames={chosenExams}
+              showFees={showFeesOnReport}
+              closingDate={closingDate}
+              openingDate={openingDate}
+            />
+          );
+        })}
+      </div>,
+      true,
+    );
+    toast(`Assembled ${computed.rows.length} report form(s) & releasing form.`, 'success');
+  }
+
+  function handlePrintReleaseFormOnly() {
+    const cns =
+      isHoe && activeCohortObj?.classNames.length
+        ? activeCohortObj.classNames
+        : activeClass
+          ? [activeClass]
+          : [];
+    if (cns.length === 0 || chosenExams.length === 0) {
+      toast('Select a grade cohort and assessment first.', 'error');
+      return;
+    }
+    const computed = computeCohortRows(school, cns, chosenExams);
+    const miss = findMissing(cns, chosenExams);
+    setMissingList(miss);
+    const prevComputed = prevExams.length ? computeCohortRows(school, cns, prevExams) : null;
+    const gradeLabel = isHoe && activeCohortObj?.classNames.length ? activeCohortObj.grade : activeClass;
+    const existingRelease = school.gradeReleases.find(
+      (r) =>
+        r.grade === gradeLabel &&
+        r.system === computed.system &&
+        r.mode === mode &&
+        (mode === 'combined' ? r.term === term : r.exam === exam),
+    );
+    openPrint(
+      `Official Releasing Form — ${gradeLabel} (${systemLabel(computed.system)})`,
+      <ReleaseFormDocument
+        school={school}
+        gradeLabel={gradeLabel}
+        classNames={cns}
+        system={computed.system}
+        modeLabel={modeLabel}
+        examNames={chosenExams}
+        rows={computed.rows}
+        subjects={computed.subjects}
+        prevRows={prevComputed?.rows}
+        prevExamLabel={prevExamLabel}
+        missingCount={miss.length}
+        released={Boolean(existingRelease)}
+        releasedAt={existingRelease?.createdAt || new Date().toISOString()}
+        releasedByName={session.name}
+        releasedByRole={session.role}
+        closingDate={closingDate}
+        openingDate={openingDate}
+        compactBreakAfter={false}
+      />,
+      true,
+    );
+  }
+
+  function handleAssembleAllSeparateReleaseForms() {
+    if (cohortKeys.length === 0 || chosenExams.length === 0) {
+      toast('Select an assessment or term first.', 'error');
+      return;
+    }
+    const sections = cohortKeys
+      .map((key) => {
+        const grp = groups[key];
+        const comp = computeCohortRows(school, grp.classNames, chosenExams);
+        if (comp.rows.length === 0) return null;
+        const miss = findMissing(grp.classNames, chosenExams);
+        const prevComp = prevExams.length
+          ? computeCohortRows(school, grp.classNames, prevExams)
+          : null;
+        const existingRelease = school.gradeReleases.find(
+          (r) =>
+            r.grade === grp.grade &&
+            r.system === grp.system &&
+            r.mode === mode &&
+            (mode === 'combined' ? r.term === term : r.exam === exam),
+        );
+        return { grp, comp, miss, prevComp, existingRelease };
+      })
+      .filter((x): x is NonNullable<typeof x> => Boolean(x));
+
+    if (sections.length === 0) {
+      toast('No learners registered in any grade cohort yet.', 'error');
+      return;
+    }
+
+    openPrint(
+      `All Separate Releasing Forms (${sections.length} Cohorts · ${modeLabel})`,
+      <div>
+        {sections.map(({ grp, comp, miss, prevComp, existingRelease }, idx) => (
+          <div key={grp.key}>
+            <ReleaseFormDocument
+              school={school}
+              gradeLabel={grp.grade}
+              classNames={grp.classNames}
+              system={grp.system}
+              modeLabel={modeLabel}
+              examNames={chosenExams}
+              rows={comp.rows}
+              subjects={comp.subjects}
+              prevRows={prevComp?.rows}
+              prevExamLabel={prevExamLabel}
+              missingCount={miss.length}
+              released={Boolean(existingRelease)}
+              releasedAt={existingRelease?.createdAt || new Date().toISOString()}
+              releasedByName={existingRelease?.releasedByName || session.name}
+              releasedByRole={existingRelease?.releasedByRole || session.role}
+              closingDate={closingDate}
+              openingDate={openingDate}
+              compactBreakAfter={true}
+            />
+            <MeritListDocument
+              school={school}
+              title={`${grp.grade} · ${systemLabel(grp.system)} Merit List`}
+              subtitle={`${grp.classNames.join(', ')} · ${modeLabel}`}
+              rows={comp.rows}
+              subjects={comp.subjects}
+              system={grp.system}
+              prevRows={prevComp?.rows}
+              prevExamLabel={prevExamLabel}
+              showClassCol={grp.classNames.length > 1}
+            />
+            {idx < sections.length - 1 && <div className="print-page-break" />}
+          </div>
+        ))}
+      </div>,
+      true,
+    );
+    toast(
+      `Generated ${sections.length} separate releasing form(s) (8-4-4 & CBC kept strictly separate).`,
+      'success',
+    );
   }
 
   function handlePrintClassMerit() {
@@ -396,17 +766,28 @@ export function ReportsMeritModule({
     const prevComputed = prevExams.length
       ? computeCohortRows(school, [activeClass], prevExams)
       : null;
+    const clsSys = school.classes[activeClass]?.system;
+    const gradeTag = cohortName(activeClass);
+    const sameGradeClasses = Object.keys(school.classes).filter(
+      (cn) => school.classes[cn].system === clsSys && cohortName(cn) === gradeTag,
+    );
+    const cohortComp =
+      sameGradeClasses.length > 1
+        ? computeCohortRows(school, sameGradeClasses, chosenExams)
+        : computed;
     openPrint(
       `Class Merit List — ${activeClass}`,
       <MeritListDocument
         school={school}
-        title={`Class Merit List — ${activeClass}`}
-        subtitle={`${systemLabel(computed.system)} · ${modeLabel}`}
+        title={`${gradeTag} - ${activeClass} - ${modeLabel}`}
+        subtitle={`${systemLabel(computed.system)} · ${school.profile.term}`}
         rows={computed.rows}
         subjects={computed.subjects}
         system={computed.system}
         prevRows={prevComputed?.rows}
         prevExamLabel={prevExamLabel}
+        cohortRows={cohortComp.rows}
+        gradeLabel={gradeTag}
         showClassCol={false}
       />,
       true,
@@ -415,8 +796,8 @@ export function ReportsMeritModule({
 
   function handleExportMeritCsv(scope: 'class' | 'cohort' = 'class') {
     const cns =
-      scope === 'cohort' && isHoe && groups[activeCohort]?.length
-        ? groups[activeCohort]
+      scope === 'cohort' && isHoe && activeCohortObj?.classNames.length
+        ? activeCohortObj.classNames
         : activeClass
           ? [activeClass]
           : [];
@@ -425,46 +806,68 @@ export function ReportsMeritModule({
       return;
     }
     const computed = computeCohortRows(school, cns, chosenExams);
+    const isCbc = computed.system === 'CBC';
+    const clsSys = school.classes[cns[0]]?.system;
+    const gradeTag = cohortName(cns[0]);
+    const sameGradeClasses = Object.keys(school.classes).filter(
+      (cn) => school.classes[cn].system === clsSys && cohortName(cn) === gradeTag,
+    );
+    const cohortComp =
+      scope === 'cohort' || sameGradeClasses.length <= 1
+        ? computed
+        : computeCohortRows(school, sameGradeClasses, chosenExams);
+    const cohortMap = new Map(cohortComp.rows.map((cr) => [`${cr.className}|${cr.student.adm}`, cr]));
+
     const prevComputed = prevExams.length ? computeCohortRows(school, cns, prevExams) : null;
-    const prevMap = new Map<string, number | null>();
+    const prevMap = new Map<string, number>();
     prevComputed?.rows.forEach((pr) => {
-      prevMap.set(`${pr.className}|${pr.student.adm}`, pr.overall);
+      if (pr.overall !== null) prevMap.set(`${pr.className}|${pr.student.adm}`, pr.meanPoints);
     });
 
     const scored = computed.rows.filter((r) => r.overall !== null);
     const header = [
-      'Position',
-      'ADM',
-      'Learner Name',
-      'Class',
+      'ADMNO',
+      'NAME',
+      'STR',
+      ...(isCbc ? ['PATHWAY'] : []),
       ...computed.subjects.map((s) => `${s} (%)`),
-      'Total Marks',
-      'Out Of',
-      'Mean %',
-      computed.system === 'CBC' ? 'Mean Level' : 'Mean Grade',
-      'Overall Position',
-      prevExamLabel ? `Mean Deviation (vs ${prevExamLabel})` : 'Mean Deviation',
+      'SBJ',
+      'TT MKS',
+      'MN MKS',
+      isCbc ? 'PL' : 'GRADE',
+      'TT PTS',
+      'MN PTS',
+      prevExamLabel ? `DEV (vs ${prevExamLabel})` : 'DEV',
+      'STR POS',
+      'OVR POS',
+      ...(isCbc ? ['PTH POS', 'STR PTH POS'] : []),
     ];
     const bodyRows = computed.rows.map((r) => {
-      const prevOverall = prevMap.get(`${r.className}|${r.student.adm}`);
+      const prevPts = prevMap.get(`${r.className}|${r.student.adm}`);
       const dev =
-        r.overall !== null && typeof prevOverall === 'number' ? r.overall - prevOverall : '';
+        r.overall !== null && typeof prevPts === 'number'
+          ? Number((r.meanPoints - prevPts).toFixed(4))
+          : '';
+      const cref = cohortMap.get(`${r.className}|${r.student.adm}`);
       return [
-        r.position,
         r.student.adm,
         r.student.name,
-        r.className,
+        r.streamName,
+        ...(isCbc ? [r.pathway] : []),
         ...r.subjectMarks.map((m) => (m.pct === null ? '' : m.pct)),
-        r.total,
-        r.possible,
+        r.recorded,
+        r.recorded === 0 ? '' : r.total,
         r.overall === null ? '' : r.overall,
         r.grade,
-        r.position === '—' ? '' : `${r.position}/${scored.length}`,
-        dev === '' ? '' : dev > 0 ? `+${dev}` : dev,
+        r.recorded === 0 ? '' : r.points,
+        r.recorded === 0 ? '' : Number(r.meanPoints.toFixed(4)),
+        dev,
+        cref?.streamPos ?? r.streamPos,
+        cref?.overallPos ?? r.overallPos,
+        ...(isCbc ? [cref?.pathwayPos ?? r.pathwayPos, cref?.streamPathwayPos ?? r.streamPathwayPos] : []),
       ];
     });
 
-    // Add Subject & Class Mean summary footer row
     const subjMeans = computed.subjects.map((sub) => {
       const vals = computed.rows
         .map((r) => r.subjectMarks.find((m) => m.sub === sub)?.pct)
@@ -475,37 +878,35 @@ export function ReportsMeritModule({
       ? scored.reduce((a, r) => a + (r.overall || 0), 0) / scored.length
       : null;
     const classTotalMean = scored.length
-      ? Math.round(scored.reduce((a, r) => a + r.total, 0) / scored.length)
+      ? (scored.reduce((a, r) => a + r.total, 0) / scored.length).toFixed(1)
       : '';
-    const devNums = computed.rows
-      .map((r) => {
-        const prevOverall = prevMap.get(`${r.className}|${r.student.adm}`);
-        return r.overall !== null && typeof prevOverall === 'number' ? r.overall - prevOverall : null;
-      })
-      .filter((v): v is number => v !== null);
-    const meanDev = devNums.length
-      ? (devNums.reduce((a, b) => a + b, 0) / devNums.length).toFixed(1)
+    const classPtsMean = scored.length
+      ? (scored.reduce((a, r) => a + r.meanPoints, 0) / scored.length).toFixed(4)
       : '';
 
     const summaryRow: Array<string | number> = [
       '',
-      '',
-      'CLASS / COHORT MEAN',
-      scope === 'cohort' ? activeCohort : activeClass,
+      'MEAN / SUMMARY',
+      scope === 'cohort' ? activeCohortLabel || activeCohort : activeClass,
+      ...(isCbc ? [''] : []),
       ...subjMeans,
+      scored.length,
       classTotalMean,
-      computed.rows[0]?.possible || computed.subjects.length * 100,
-      classMeanExact === null ? '' : classMeanExact.toFixed(1),
+      classMeanExact === null ? '' : classMeanExact.toFixed(2),
       classMeanExact === null
         ? ''
         : computeGrade(Math.round(classMeanExact), computed.system, school.gradingScale),
+      scored.length ? (scored.reduce((a, r) => a + r.points, 0) / scored.length).toFixed(1) : '',
+      classPtsMean,
       '',
-      meanDev === '' ? '' : Number(meanDev) > 0 ? `+${meanDev}` : meanDev,
+      '',
+      '',
+      ...(isCbc ? ['', ''] : []),
     ];
 
     const label = (scope === 'cohort' ? activeCohort : activeClass).replace(/[^a-zA-Z0-9_-]/g, '_');
     downloadCsv(`${school.code}_${label}_Merit_List.csv`, [header, ...bodyRows, summaryRow]);
-    toast('Balanced merit list CSV downloaded (ready for Excel).', 'success');
+    toast('CBE/CBC-aligned merit list CSV downloaded (ready for Excel).', 'success');
   }
 
   function handlePrintReports(singleAdm?: string) {
@@ -523,10 +924,13 @@ export function ReportsMeritModule({
       return;
     }
 
-    const sameSystemClasses = Object.keys(school.classes).filter(
-      (cn) => school.classes[cn].system === clsObj?.system,
+    const activeCohortTag = cohortName(activeClass);
+    const sameSystemCohortClasses = Object.keys(school.classes).filter(
+      (cn) =>
+        school.classes[cn].system === clsObj?.system &&
+        cohortName(cn) === activeCohortTag,
     );
-    const cohortComputed = computeCohortRows(school, sameSystemClasses, chosenExams);
+    const cohortComputed = computeCohortRows(school, sameSystemCohortClasses, chosenExams);
     const cohortTotal = cohortComputed.rows.filter((r) => r.overall !== null).length || computed.rows.length;
     const validClass = computed.rows.filter((r) => r.overall !== null);
     const classMean = validClass.length
@@ -578,8 +982,8 @@ export function ReportsMeritModule({
 
   function handleBuildSms(scope: 'class' | 'cohort', tplOverride?: SmsTemplateMode) {
     const targetClasses =
-      scope === 'cohort' && isHoe && groups[activeCohort]?.length
-        ? groups[activeCohort]
+      scope === 'cohort' && isHoe && activeCohortObj?.classNames.length
+        ? activeCohortObj.classNames
         : activeClass
           ? [activeClass]
           : [];
@@ -659,17 +1063,43 @@ export function ReportsMeritModule({
           <Panel title="Report & Release Settings">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {isHoe && cohortKeys.length > 0 && (
-                <Field label="Grade / Form Cohort">
+                <Field label="Grade / Form Cohort (By Curriculum)">
                   <select
                     className={selectCls}
-                    value={activeCohort}
-                    onChange={(e) => setSelectedCohort(e.target.value)}
+                    value={activeCohortKey}
+                    onChange={(e) => {
+                      const nextKey = e.target.value;
+                      setSelectedCohort(nextKey);
+                      const firstCls = groups[nextKey]?.classNames[0];
+                      if (firstCls) setSelectedClass(firstCls);
+                    }}
                   >
-                    {cohortKeys.map((g) => (
-                      <option key={g} value={g}>
-                        {g} ({groups[g].length} stream{groups[g].length === 1 ? '' : 's'})
-                      </option>
-                    ))}
+                    {s844CohortKeys.length > 0 && (
+                      <optgroup label="8-4-4 Curriculum (Separate)">
+                        {s844CohortKeys.map((k) => {
+                          const g = groups[k];
+                          return (
+                            <option key={k} value={k}>
+                              {g.grade} · 8-4-4 ({g.classNames.length} stream
+                              {g.classNames.length === 1 ? '' : 's'})
+                            </option>
+                          );
+                        })}
+                      </optgroup>
+                    )}
+                    {cbcCohortKeys.length > 0 && (
+                      <optgroup label="CBC / CBE Curriculum (Separate)">
+                        {cbcCohortKeys.map((k) => {
+                          const g = groups[k];
+                          return (
+                            <option key={k} value={k}>
+                              {g.grade} · CBC / CBE ({g.classNames.length} stream
+                              {g.classNames.length === 1 ? '' : 's'})
+                            </option>
+                          );
+                        })}
+                      </optgroup>
+                    )}
                   </select>
                 </Field>
               )}
@@ -764,7 +1194,15 @@ export function ReportsMeritModule({
             </div>
 
             <div className="mt-4 flex flex-wrap gap-2">
-              <Button onClick={() => handlePrintReports()}>
+              <Button onClick={handleAssembleAndPrintFullPacket}>
+                <FileCheck2 className="h-4 w-4" />
+                Assemble Reports &amp; Release Form
+              </Button>
+              <Button variant="secondary" onClick={handlePrintReleaseFormOnly}>
+                <Printer className="h-4 w-4" />
+                Print Releasing Form
+              </Button>
+              <Button variant="secondary" onClick={() => handlePrintReports()}>
                 <Printer className="h-4 w-4" />
                 Print Class Report Forms
               </Button>
@@ -772,15 +1210,29 @@ export function ReportsMeritModule({
                 <Printer className="h-4 w-4" />
                 Print Merit List (Landscape)
               </Button>
+              <Button variant="secondary" onClick={() => handlePrintReleaseMeritReport('school')}>
+                <FileCheck2 className="h-4 w-4" />
+                Release Merit Report
+              </Button>
+              <Button variant="secondary" onClick={() => handleExportReleaseMeritCsv('school')}>
+                <Download className="h-4 w-4" />
+                Release Merit CSV
+              </Button>
               <Button variant="secondary" onClick={() => handleExportMeritCsv('class')}>
                 <Download className="h-4 w-4" />
                 Download Class CSV
               </Button>
               {isHoe && (
                 <>
-                  <Button variant="secondary" onClick={handleOpenReleasePreview}>
+                  {cohortKeys.length > 1 && (
+                    <Button variant="secondary" onClick={handleAssembleAllSeparateReleaseForms}>
+                      <FileCheck2 className="h-4 w-4" />
+                      All Release Forms (Separate)
+                    </Button>
+                  )}
+                  <Button variant="secondary" onClick={() => handleOpenReleasePreview('form')}>
                     <Eye className="h-4 w-4" />
-                    Preview Release
+                    Preview Release Packet
                   </Button>
                   <Button variant="secondary" onClick={handleCheckMissing}>
                     <CheckCircle2 className="h-4 w-4" />
@@ -834,7 +1286,7 @@ export function ReportsMeritModule({
                     <Download className="h-3.5 w-3.5" />
                     Excel / CSV
                   </Button>
-                  {isHoe && groups[activeCohort]?.length > 1 && (
+                  {isHoe && (activeCohortObj?.classNames.length || 0) > 1 && (
                     <Button variant="secondary" size="sm" onClick={() => handleExportMeritCsv('cohort')}>
                       <Download className="h-3.5 w-3.5" />
                       Cohort CSV
@@ -850,6 +1302,7 @@ export function ReportsMeritModule({
                 system={liveClassMerit.system}
                 prevRows={liveClassMerit.prevRows}
                 prevExamLabel={prevExamLabel}
+                cohortRows={liveClassMerit.cohortRows}
                 showClassCol={false}
               />
             </Panel>
@@ -867,49 +1320,7 @@ export function ReportsMeritModule({
             </Panel>
           )}
 
-          {isHoe && school.gradeReleases.length > 0 && (
-            <Panel title="Released Official Documents">
-              <DataTable
-                headers={['Grade / Form', 'Curriculum', 'Assessment', 'Learners', 'Released', 'Action']}
-                numericCols={[3]}
-                rows={school.gradeReleases.map((r) => [
-                  r.grade,
-                  systemLabel(r.system),
-                  r.mode === 'combined' ? r.term : r.exam,
-                  r.learnerCount,
-                  new Date(r.createdAt).toLocaleDateString(),
-                  <Button
-                    key={r.key}
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      const comp = computeCohortRows(school, r.classNames, r.exams);
-                      const prevNames = getPreviousExamNames(school, r.exams);
-                      const prevComp = prevNames.length
-                        ? computeCohortRows(school, r.classNames, prevNames)
-                        : null;
-                      openPrint(
-                        `Official Merit List — ${r.grade}`,
-                        <MeritListDocument
-                          school={school}
-                          title={`Official ${systemLabel(r.system)} Merit List`}
-                          subtitle={`${r.grade} · ${r.mode === 'combined' ? r.term : r.exam}`}
-                          rows={comp.rows}
-                          subjects={comp.subjects}
-                          system={comp.system}
-                          prevRows={prevComp?.rows}
-                          prevExamLabel={prevNames[0] || ''}
-                        />,
-                        true,
-                      );
-                    }}
-                  >
-                    Reprint
-                  </Button>,
-                ])}
-              />
-            </Panel>
-          )}
+          <ReleasedDocumentsPanel school={school} session={session} mode="reports-table" />
 
           <Panel
             title="Parent SMS & WhatsApp Dispatch Centre"
@@ -1083,7 +1494,7 @@ export function ReportsMeritModule({
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-3.5">
                   <div className="min-w-0">
                     <h2 className="truncate text-base font-bold text-[#0F1F33]">
-                      Release Preview — {activeCohort} · {modeLabel}
+                      Release Preview — {activeCohortLabel} · {modeLabel}
                     </h2>
                     <p className="text-xs text-slate-500">
                       {systemLabel(releaseCohortData.system)} ·{' '}
@@ -1099,25 +1510,47 @@ export function ReportsMeritModule({
                     <div className="flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
                       <button
                         type="button"
+                        onClick={() => setPreviewTab('form')}
+                        className={`rounded-md px-3 py-1.5 transition-colors whitespace-nowrap ${
+                          previewTab === 'form'
+                            ? 'bg-white text-[#0F1F33] shadow-sm'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        Releasing Form
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => setPreviewTab('report')}
-                        className={`rounded-md px-3 py-1.5 transition-colors ${
+                        className={`rounded-md px-3 py-1.5 transition-colors whitespace-nowrap ${
                           previewTab === 'report'
                             ? 'bg-white text-[#0F1F33] shadow-sm'
                             : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
-                        Assessment Report Form
+                        Report Forms ({releaseCohortData.rows.length})
                       </button>
                       <button
                         type="button"
                         onClick={() => setPreviewTab('merit')}
-                        className={`rounded-md px-3 py-1.5 transition-colors ${
+                        className={`rounded-md px-3 py-1.5 transition-colors whitespace-nowrap ${
                           previewTab === 'merit'
                             ? 'bg-white text-[#0F1F33] shadow-sm'
                             : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
-                        Official Merit List
+                        Merit List
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewTab('releaseMerit')}
+                        className={`rounded-md px-3 py-1.5 transition-colors whitespace-nowrap ${
+                          previewTab === 'releaseMerit'
+                            ? 'bg-white text-[#0F1F33] shadow-sm'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        Release Merit Report
                       </button>
                     </div>
                     <button
@@ -1139,7 +1572,34 @@ export function ReportsMeritModule({
                 )}
 
                 <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-                  {previewTab === 'report' ? (
+                  {previewTab === 'form' ? (
+                    <ReleaseFormDocument
+                      school={school}
+                      gradeLabel={activeCohort}
+                      classNames={releaseCohortData.classNames}
+                      system={releaseCohortData.system}
+                      modeLabel={modeLabel}
+                      examNames={chosenExams}
+                      rows={releaseCohortData.rows}
+                      subjects={releaseCohortData.subjects}
+                      prevRows={releaseCohortData.prevRows}
+                      prevExamLabel={prevExamLabel}
+                      missingCount={missingList.length}
+                      released={school.gradeReleases.some(
+                        (r) =>
+                          r.grade === activeCohort &&
+                          r.system === releaseCohortData.system &&
+                          r.mode === mode &&
+                          (mode === 'combined' ? r.term === term : r.exam === exam),
+                      )}
+                      releasedAt={new Date().toISOString()}
+                      releasedByName={session.name}
+                      releasedByRole={session.role}
+                      closingDate={closingDate}
+                      openingDate={openingDate}
+                      compactBreakAfter={false}
+                    />
+                  ) : previewTab === 'report' ? (
                     <div className="space-y-4">
                       {releaseCohortData.rows.length > 0 ? (
                         <>
@@ -1196,11 +1656,26 @@ export function ReportsMeritModule({
                         </p>
                       )}
                     </div>
+                  ) : previewTab === 'releaseMerit' ? (
+                    <ReleaseMeritReportDocument
+                      school={school}
+                      classNames={classNames}
+                      examNames={chosenExams}
+                      modeLabel={modeLabel}
+                      termLabel={mode === 'combined' ? term : school.profile.term}
+                      preparedByName={session.name}
+                      preparedByRole={session.role}
+                      released={school.gradeReleases.some(
+                        (r) =>
+                          r.mode === mode &&
+                          (mode === 'combined' ? r.term === term : r.exam === exam),
+                      )}
+                    />
                   ) : (
                     <MeritListDocument
                       school={school}
                       title={`Official ${systemLabel(releaseCohortData.system)} Merit List (Preview)`}
-                      subtitle={`${activeCohort} · ${modeLabel}${prevExamLabel ? ` · Deviation vs ${prevExamLabel}` : ''}`}
+                      subtitle={`${activeCohortLabel} · ${modeLabel}${prevExamLabel ? ` · Deviation vs ${prevExamLabel}` : ''}`}
                       rows={releaseCohortData.rows}
                       subjects={releaseCohortData.subjects}
                       system={releaseCohortData.system}
@@ -1211,14 +1686,27 @@ export function ReportsMeritModule({
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-5 py-3">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => handleExportMeritCsv('cohort')}
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    Download Cohort CSV
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => handleExportMeritCsv('cohort')}
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Cohort CSV
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setReleasePreviewOpen(false);
+                        handleAssembleAndPrintFullPacket();
+                      }}
+                    >
+                      <Printer className="h-3.5 w-3.5" />
+                      Print Full Packet
+                    </Button>
+                  </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
                       variant="secondary"

@@ -8,8 +8,8 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Download, Printer, Send, Trash2, Upload, Volume2 } from 'lucide-react';
-import { downloadCsv, downloadSchoolBackup, systemLabel } from '../../lib/grading';
+import { Copy, Download, Printer, Send, Trash2, Upload, Volume2 } from 'lucide-react';
+import { computeLearnerFeeBalance, downloadCsv, downloadSchoolBackup, normalizeKenyaPhone, systemLabel } from '../../lib/grading';
 import {
   appendAudit,
   getAccessibleStudents,
@@ -461,9 +461,121 @@ export function CommunicationModule({
     toast('Announcement published.', 'success');
   }
 
+  const [bulkSegment, setBulkSegment] = useState<'defaulters' | 'absent' | 'results' | 'class'>('defaulters');
+  const classNames = Object.keys(school.classes || {});
+  const [bulkClass, setBulkClass] = useState<string>(classNames[0] || '');
+  const [bulkTemplate, setBulkTemplate] = useState<string>('');
+
+  const defaultTemplates = {
+    defaulters: (name: string, adm: string, cls: string, extra: string) =>
+      `Dear Parent of ${name} (ADM ${adm}, ${cls}), ${school.profile.name || school.name} reminds you of an outstanding fee balance of KSh ${extra}. Kindly clear promptly via M-Pesa / Bank. Thank you.`,
+    absent: (name: string, adm: string, cls: string) =>
+      `Dear Parent of ${name} (ADM ${adm}, ${cls}), our register shows your child was absent today (${new Date().toLocaleDateString()}). Please contact ${school.profile.name || school.name} if this was unplanned.`,
+    results: (name: string, adm: string, cls: string, extra: string) =>
+      `Dear Parent of ${name} (ADM ${adm}, ${cls}), official results for ${extra || school.profile.term} have been released at ${school.profile.name || school.name}. Log in to the Parent Portal to view the report form.`,
+    class: (name: string, adm: string, cls: string) =>
+      `Dear Parent of ${name} (ADM ${adm}, ${cls}), greeting from ${school.profile.name || school.name}. ${bulkTemplate.trim() || 'Please note our upcoming school update on the portal.'}`,
+  };
+
+  const bulkRecipients = useMemo(() => {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const allStudents = Object.entries(school.classes || {}).flatMap(([cn, cls]) =>
+      Object.values(cls.students || {}).map((st) => ({ st, className: cn })),
+    );
+    const rows: Array<{ adm: string; name: string; className: string; phone: string; message: string }> = [];
+    const latestReleased = [...school.exams].reverse().find((e) => e.released)?.name || school.profile.term;
+
+    allStudents.forEach(({ st, className }) => {
+      const phone = normalizeKenyaPhone(
+        st.parentPhone || school.parents.find((p) => p.adm === st.adm)?.phone || '',
+      );
+      if (bulkSegment === 'defaulters') {
+        const bal = computeLearnerFeeBalance(school, st.adm, className).balance;
+        if (bal <= 0) return;
+        rows.push({
+          adm: st.adm,
+          name: st.name,
+          className,
+          phone,
+          message: defaultTemplates.defaulters(st.name, st.adm, className, bal.toLocaleString('en-KE')),
+        });
+      } else if (bulkSegment === 'absent') {
+        const isAbs = school.attendance.some(
+          (a) => a.adm === st.adm && a.status === 'Absent' && (a.date || '').startsWith(todayStr),
+        );
+        if (!isAbs) return;
+        rows.push({
+          adm: st.adm,
+          name: st.name,
+          className,
+          phone,
+          message: defaultTemplates.absent(st.name, st.adm, className),
+        });
+      } else if (bulkSegment === 'results') {
+        if (bulkClass && className !== bulkClass) return;
+        rows.push({
+          adm: st.adm,
+          name: st.name,
+          className,
+          phone,
+          message: defaultTemplates.results(st.name, st.adm, className, latestReleased),
+        });
+      } else if (bulkSegment === 'class') {
+        if (bulkClass && className !== bulkClass) return;
+        rows.push({
+          adm: st.adm,
+          name: st.name,
+          className,
+          phone,
+          message: defaultTemplates.class(st.name, st.adm, className),
+        });
+      }
+    });
+    return rows;
+  }, [school, bulkSegment, bulkClass, bulkTemplate]);
+
+  const validPhones = bulkRecipients.map((r) => r.phone).filter(Boolean);
+
+  function copyBulkPhones() {
+    if (validPhones.length === 0) {
+      toast('No valid parent phone numbers in this segment.', 'error');
+      return;
+    }
+    navigator.clipboard
+      ?.writeText(validPhones.join(', '))
+      .then(() => toast(`Copied ${validPhones.length} phone number(s).`, 'success'))
+      .catch(() => toast('Could not access clipboard.', 'error'));
+  }
+
+  function copyBulkMessages() {
+    if (bulkRecipients.length === 0) {
+      toast('No recipients in this segment.', 'error');
+      return;
+    }
+    const text = bulkRecipients
+      .map((r) => `${r.phone || 'NO-PHONE'} | ${r.name} (${r.adm}): ${r.message}`)
+      .join('\n\n');
+    navigator.clipboard
+      ?.writeText(text)
+      .then(() => toast(`Copied ${bulkRecipients.length} personalized message(s).`, 'success'))
+      .catch(() => toast('Could not access clipboard.', 'error'));
+  }
+
+  function exportSmsCsv() {
+    if (bulkRecipients.length === 0) {
+      toast('No recipients to export.', 'error');
+      return;
+    }
+    downloadCsv(`Bulk_Parent_Alerts_${bulkSegment}.csv`, [
+      ['PHONE', 'ADM', 'LEARNER', 'CLASS', 'MESSAGE'],
+      ...bulkRecipients.map((r) => [r.phone, r.adm, r.name, r.className, r.message]),
+    ]);
+    toast('SMS dispatch CSV downloaded.', 'success');
+  }
+
   return (
     <div className="space-y-6">
-      <PageHeader title="Communication Centre" description="Publish notices to staff, learners, and parents inside this workspace." />
+      <PageHeader title="Communication Centre" description="Publish notices and prepare targeted bulk SMS / parent alerts inside this workspace." />
       <Panel title="New Announcement">
         <form onSubmit={publish} className="space-y-3">
           <Field label="Audience">
@@ -484,6 +596,80 @@ export function CommunicationModule({
           <Button type="submit">Publish Notice</Button>
         </form>
       </Panel>
+
+      <Panel
+        title="Bulk Parent Alerts (SMS / Dispatch Export)"
+        subtitle="Automatically filter guardians by fee balance, daily absence, released results, or class stream."
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" size="sm" onClick={copyBulkPhones}>
+              <Copy className="h-3.5 w-3.5" />
+              Copy Phones ({validPhones.length})
+            </Button>
+            <Button variant="secondary" size="sm" onClick={copyBulkMessages}>
+              <Copy className="h-3.5 w-3.5" />
+              Copy Messages
+            </Button>
+            <Button size="sm" onClick={exportSmsCsv}>
+              <Download className="h-3.5 w-3.5" />
+              Download SMS CSV
+            </Button>
+          </div>
+        }
+      >
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 mb-4">
+          <Field label="Target Audience">
+            <select
+              className={selectCls}
+              value={bulkSegment}
+              onChange={(e) => setBulkSegment(e.target.value as typeof bulkSegment)}
+            >
+              <option value="defaulters">Fee Defaulters (Balance &gt; 0)</option>
+              <option value="absent">Absent Today</option>
+              <option value="results">Released Results Notice</option>
+              <option value="class">Entire Class Broadcast</option>
+            </select>
+          </Field>
+          {(bulkSegment === 'class' || bulkSegment === 'results') && (
+            <Field label="Class Stream">
+              <select
+                className={selectCls}
+                value={bulkClass}
+                onChange={(e) => setBulkClass(e.target.value)}
+              >
+                <option value="">All Classes</option>
+                {classNames.map((cn) => (
+                  <option key={cn} value={cn}>
+                    {cn}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+          {bulkSegment === 'class' && (
+            <Field label="Custom Class Message">
+              <input
+                className={inputCls}
+                value={bulkTemplate}
+                onChange={(e) => setBulkTemplate(e.target.value)}
+                placeholder="e.g. Parents meeting this Friday at 9 AM."
+              />
+            </Field>
+          )}
+        </div>
+        <DataTable
+          headers={['Learner', 'ADM', 'Class', 'Parent Phone', 'Message Preview']}
+          rows={bulkRecipients.slice(0, 40).map((r) => [
+            r.name,
+            <span key={`a-${r.adm}`} className="font-mono text-xs">{r.adm}</span>,
+            r.className,
+            <span key={`p-${r.adm}`} className="font-mono text-xs">{r.phone || 'Missing'}</span>,
+            <span key={`m-${r.adm}`} className="text-xs text-slate-600">{r.message}</span>,
+          ])}
+          emptyText="No matching guardians found for this alert segment."
+        />
+      </Panel>
+
       <Panel title="Published Notices">
         <DataTable
           headers={['Date', 'Audience', 'Message', 'Posted By']}

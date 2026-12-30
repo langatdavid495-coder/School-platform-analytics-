@@ -17,12 +17,15 @@ export type CurriculumSystem = 'CBC' | '844';
 export type NavSection =
   | 'dashboard'
   | 'intelligence'
+  | 'meet'
   | 'setup'
   | 'students'
   | 'staff'
   | 'exams'
+  | 'examSetter'
   | 'results'
   | 'reports'
+  | 'progressTrends'
   | 'fees'
   | 'attendance'
   | 'payroll'
@@ -39,6 +42,7 @@ export type NavSection =
   | 'promotion'
   | 'transfers'
   | 'certificates'
+  | 'cards'
   | 'grading'
   | 'teacherAnalytics'
   | 'audit'
@@ -333,6 +337,8 @@ export interface GradeRelease {
   exams: string[];
   learnerCount: number;
   createdAt: string;
+  releasedByName?: string;
+  releasedByRole?: string;
 }
 
 export interface GradingScale {

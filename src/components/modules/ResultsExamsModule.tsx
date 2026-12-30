@@ -20,6 +20,7 @@ import {
   selectCls,
   useUI,
 } from '../UI';
+import { MarksheetImportPanel } from '../MarksheetImportPanel';
 
 export function ExamsModule({
   school,
@@ -414,6 +415,17 @@ export function ResultsModule({
                 emptyText="No learners registered in this class."
               />
             </Panel>
+          )}
+
+          {activeClass && clsObj && (
+            <MarksheetImportPanel
+              school={school}
+              session={session}
+              activeClass={activeClass}
+              selectedExam={selectedExam || school.exams[0]?.name || 'End Term'}
+              outOf={outOf}
+              onUpdate={onUpdate}
+            />
           )}
         </>
       )}

@@ -1,6 +1,34 @@
-import { ArrowRight, Lock } from 'lucide-react';
+import React, { useMemo } from 'react';
+import {
+  ArrowRight,
+  BarChart3,
+  BookOpen,
+  CheckCircle2,
+  CheckSquare,
+  Circle,
+  ClipboardCheck,
+  FileSpreadsheet,
+  FileText,
+  GraduationCap,
+  Lock,
+  School,
+  Shield,
+  Users,
+  Wallet,
+} from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import libraryBannerImg from '../../assets/images/dashboard_school_banner_1798520155097.jpg';
 import { canAccessSection, getAccessibleClasses, getAccessibleStudents } from '../../lib/storage';
 import { NavSection, ROLE_LABELS, SchoolData, SessionIdentity } from '../../types/kirwa';
+import { ReleasedDocumentsPanel } from '../ReleasedDocumentsPanel';
 import { Button, DataTable, PageHeader, Panel, StatCard } from '../UI';
 
 export function DashboardModule({
@@ -28,7 +56,43 @@ export function DashboardModule({
     )
     .reduce((sum, p) => sum + Number(p.amount || 0), 0);
 
+  const approvedStaffCount = school.staff.filter((s) => s.status === 'APPROVED').length;
   const pendingStaff = school.staff.filter((s) => s.status === 'PENDING').length;
+
+  // Real performance snapshot from the latest exam with recorded marks
+  const performanceData = useMemo(() => {
+    const classNames = Object.keys(school.classes).filter((cn) => classes.includes(cn));
+    const examNames = [...school.exams].reverse().map((e) => e.name);
+
+    for (const examName of examNames) {
+      const bars: Array<{ name: string; mean: number; learners: number }> = [];
+      for (const cn of classNames) {
+        const stList = Object.values(school.classes[cn]?.students || {});
+        const learnerMeans: number[] = [];
+        for (const st of stList) {
+          const subjectMap = st.marks?.[examName];
+          if (!subjectMap) continue;
+          const pcts = Object.values(subjectMap)
+            .map((m) => Number(m.pct))
+            .filter((n) => Number.isFinite(n));
+          if (pcts.length > 0) {
+            learnerMeans.push(pcts.reduce((a, b) => a + b, 0) / pcts.length);
+          }
+        }
+        if (learnerMeans.length > 0) {
+          bars.push({
+            name: cn,
+            mean: Number((learnerMeans.reduce((a, b) => a + b, 0) / learnerMeans.length).toFixed(1)),
+            learners: learnerMeans.length,
+          });
+        }
+      }
+      if (bars.length > 0) {
+        return { examName, bars };
+      }
+    }
+    return { examName: '', bars: [] };
+  }, [classes, school.classes, school.exams]);
 
   const q = searchQuery.trim().toLowerCase();
   if (q) {
@@ -67,46 +131,131 @@ export function DashboardModule({
     );
   }
 
-  const allQuickActions: Array<{ section: NavSection; label: string }> = [
-    { section: 'setup', label: 'Add Class / Stream' },
-    { section: 'students', label: 'Register Learner' },
-    { section: 'results', label: 'Enter Marks' },
-    { section: 'reports', label: 'Reports & Merit Lists' },
-    { section: 'fees', label: 'Record Fee Payment' },
-    { section: 'attendance', label: 'Mark Attendance' },
-    { section: 'onlineExams', label: 'Online Exams' },
-    { section: 'homework', label: 'Homework PDFs' },
-    { section: 'scheme', label: 'Scheme of Work' },
+  const allQuickActions: Array<{
+    section: NavSection;
+    label: string;
+    detail: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    { section: 'setup', label: 'Add Class / Stream', detail: 'Configure subjects & streams', icon: School },
+    { section: 'students', label: 'Register Learner', detail: 'Enroll learners & contacts', icon: Users },
+    { section: 'results', label: 'Enter Marks', detail: 'Score sheets & auto-grades', icon: BarChart3 },
+    { section: 'reports', label: 'Reports & Merit', detail: 'Broadsheets & release forms', icon: FileSpreadsheet },
+    { section: 'fees', label: 'Record Fee Payment', detail: 'M-PESA, cash & receipts', icon: Wallet },
+    { section: 'attendance', label: 'Mark Attendance', detail: 'Daily class register', icon: CheckSquare },
+    { section: 'onlineExams', label: 'Online Exams', detail: 'Auto-graded assessments', icon: FileText },
+    { section: 'homework', label: 'Homework PDFs', detail: 'Distribute & grade work', icon: BookOpen },
+    { section: 'scheme', label: 'Scheme of Work', detail: 'Term lesson planning', icon: GraduationCap },
   ];
   const quickActions = allQuickActions.filter((a) => canAccessSection(session.role, a.section));
 
+  const allSetupSteps: Array<{
+    label: string;
+    detail: string;
+    done: boolean;
+    section: NavSection;
+  }> = [
+    {
+      label: 'Add your classes and subjects',
+      detail: 'Set up CBC/CBE or 8-4-4 streams to unlock mark sheets.',
+      done: Object.keys(school.classes).length > 0,
+      section: 'setup',
+    },
+    {
+      label: 'Register your learners',
+      detail: 'Add admission numbers and parent phone numbers for SMS alerts.',
+      done: students.length > 0,
+      section: 'students',
+    },
+    {
+      label: 'Create an assessment cycle',
+      detail: 'Schedule opener, mid-term, or end-term exams.',
+      done: school.exams.length > 0,
+      section: 'exams',
+    },
+    {
+      label: 'Enter marks and publish reports',
+      detail: 'Assemble report forms, merit broadsheets, and release forms.',
+      done: school.gradeReleases.length > 0,
+      section: 'reports',
+    },
+  ];
+  const setupSteps = allSetupSteps.filter((step) => canAccessSection(session.role, step.section));
+
+  const firstName = (session.name || '').split(/\s+/)[0] || 'Welcome';
+
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={school.profile.name || school.name}
-        description={[
-          school.profile.motto || 'School management, assessment, and performance workspace',
-          school.profile.term,
-          `Code: ${school.code}`,
-        ].join(' · ')}
-        actions={
-          school.locked ? (
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-800">
-              <Lock className="h-3.5 w-3.5" />
-              Marks entry locked
-            </span>
-          ) : undefined
-        }
-      />
+      {/* Editorial School Hero Banner */}
+      <section className="relative overflow-hidden rounded-2xl bg-[#0B1D2E] shadow-[0_8px_30px_rgba(11,29,46,0.12)]">
+        <img
+          src={libraryBannerImg}
+          alt="Sunlit modern school library"
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 h-full w-full object-cover object-center"
+        />
+        <div
+          className="absolute inset-0 bg-gradient-to-r from-[#071522]/94 via-[#0B1D2E]/82 to-[#0B1D2E]/32"
+          aria-hidden="true"
+        />
+        <div className="relative z-10 flex flex-col gap-5 p-6 sm:p-8 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-2xl text-white">
+            <p className="text-xs font-medium text-[#A9DDE7]">
+              Welcome back, {firstName} · {ROLE_LABELS[session.role]}
+            </p>
+            <h1
+              className="mt-1.5 font-display font-semibold tracking-tight text-white text-balance"
+              style={{ fontSize: 'clamp(1.6rem, 2.8vw, 2.25rem)' }}
+            >
+              {school.profile.name || school.name}
+            </h1>
+            <p className="mt-2 text-sm text-slate-200">
+              {[
+                school.profile.motto || 'Academic performance, assessment, and school operations',
+                school.profile.term,
+                `Code: ${school.code}`,
+              ].join(' · ')}
+            </p>
+            {school.locked && (
+              <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-amber-200">
+                <Lock className="h-3.5 w-3.5" />
+                Marks entry is currently locked
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {canAccessSection(session.role, 'results') && (
+              <Button
+                variant="primary"
+                onClick={() => onNavigate('results')}
+                className="bg-white text-[#0B1D2E] hover:bg-slate-100 shadow-sm"
+              >
+                Enter Marks
+              </Button>
+            )}
+            {canAccessSection(session.role, 'reports') && (
+              <Button
+                variant="secondary"
+                onClick={() => onNavigate('reports')}
+                className="border-white/25 bg-white/12 text-white backdrop-blur-sm hover:border-white/40 hover:bg-white/20"
+              >
+                <FileSpreadsheet className="h-4 w-4" />
+                Reports &amp; Release
+              </Button>
+            )}
+          </div>
+        </div>
+      </section>
 
       {session.role === 'HOE' && pendingStaff > 0 && (
-        <div className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 px-5 py-4 shadow-[0_1px_3px_rgba(11,29,46,0.03)] sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-sm font-semibold text-amber-950">
+            <p className="font-display text-sm font-semibold text-amber-950">
               {pendingStaff} staff account request{pendingStaff === 1 ? '' : 's'} waiting for approval
             </p>
-            <p className="text-xs text-amber-800">
-              Review pending accounts and assign roles before they can access school records.
+            <p className="mt-0.5 text-xs text-amber-900">
+              Review pending accounts and approve their selected role so their workspace opens automatically.
             </p>
           </div>
           <Button variant="secondary" size="sm" onClick={() => onNavigate('staff')}>
@@ -115,44 +264,124 @@ export function DashboardModule({
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-6">
-        <StatCard label="Learners" value={students.length} />
-        <StatCard label="Classes" value={classes.length} />
+      {/* KPI Strip */}
+      <div className="grid grid-cols-2 gap-3.5 sm:gap-4 lg:grid-cols-3 xl:grid-cols-6">
+        <StatCard label="Learners" value={students.length} icon={Users} />
+        <StatCard label="Classes" value={classes.length} icon={School} />
         <StatCard
-          label="Staff"
-          value={school.staff.filter((s) => s.status === 'APPROVED').length}
-          meta={pendingStaff ? `${pendingStaff} pending` : undefined}
+          label="Approved Staff"
+          value={approvedStaffCount}
+          meta={pendingStaff ? `${pendingStaff} pending review` : undefined}
+          icon={Shield}
         />
         <StatCard
           label="Assessments"
           value={school.exams.length + school.onlineExams.length}
+          meta={school.exams.length ? `${school.exams.length} exam cycle${school.exams.length === 1 ? '' : 's'}` : undefined}
+          icon={ClipboardCheck}
         />
         <StatCard
           label="Fees Recorded"
           value={`KSh ${feesPaid.toLocaleString('en-KE')}`}
+          icon={Wallet}
         />
-        <StatCard label="Attendance Today" value={todayAtt.length} />
+        <StatCard label="Attendance Today" value={todayAtt.length} icon={CheckSquare} />
       </div>
 
+      {/* Automatic Released Documents: Report Forms & Merit List (CT) · Releasing Forms (HOE/HOS/Principal) */}
+      {['CT', 'HOE', 'HOS', 'PRINCIPAL'].includes(session.role) && (
+        <ReleasedDocumentsPanel school={school} session={session} />
+      )}
+
+      {/* Middle Row: Real Performance Chart OR Setup Checklist + Announcements */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Panel
-          title="Quick Actions"
-          subtitle={`Signed in as ${ROLE_LABELS[session.role]}`}
+          title={performanceData.bars.length > 0 ? 'Class Mean Performance' : 'Getting Started'}
+          subtitle={
+            performanceData.bars.length > 0
+              ? `Latest recorded marks · ${performanceData.examName}`
+              : 'Complete these steps to launch your school analytics'
+          }
           className="lg:col-span-2"
+          actions={
+            performanceData.bars.length > 0 && canAccessSection(session.role, 'reports') ? (
+              <Button variant="ghost" size="sm" onClick={() => onNavigate('reports')}>
+                View Merit Lists
+              </Button>
+            ) : undefined
+          }
         >
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-            {quickActions.map((a) => (
-              <button
-                key={a.section}
-                type="button"
-                onClick={() => onNavigate(a.section)}
-                className="flex min-h-[46px] items-center justify-between rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-left text-sm font-medium text-[#0F1F33] transition-colors hover:border-[#0F627A] hover:bg-white"
-              >
-                <span className="truncate">{a.label}</span>
-                <ArrowRight className="h-4 w-4 shrink-0 text-slate-400" />
-              </button>
-            ))}
-          </div>
+          {performanceData.bars.length > 0 ? (
+            <div className="h-[260px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={performanceData.bars}
+                  margin={{ top: 8, right: 12, left: -12, bottom: 4 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                  <XAxis
+                    dataKey="name"
+                    tick={{ fill: '#475569', fontSize: 12 }}
+                    axisLine={{ stroke: '#CBD5E1' }}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    domain={[0, 100]}
+                    tick={{ fill: '#64748B', fontSize: 11 }}
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={(v: number) => `${v}%`}
+                  />
+                  <Tooltip
+                    cursor={{ fill: '#F1F5F9' }}
+                    contentStyle={{
+                      borderRadius: '12px',
+                      border: '1px solid #E2E8F0',
+                      boxShadow: '0 10px 24px rgba(11,29,46,0.08)',
+                      fontSize: '12px',
+                    }}
+                    formatter={(value: unknown) => [`${value}%`, 'Class Mean']}
+                  />
+                  <Bar
+                    dataKey="mean"
+                    fill="#0B6B7C"
+                    radius={[8, 8, 0, 0]}
+                    maxBarSize={48}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {setupSteps.map((step) => (
+                <button
+                  key={step.section}
+                  type="button"
+                  onClick={() => onNavigate(step.section)}
+                  className="group flex w-full items-center justify-between gap-4 py-3.5 text-left transition-colors first:pt-1 last:pb-1 hover:bg-[#F8FAFC] -mx-2 px-2 rounded-xl"
+                >
+                  <div className="flex items-start gap-3 min-w-0">
+                    {step.done ? (
+                      <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+                    ) : (
+                      <Circle className="mt-0.5 h-5 w-5 shrink-0 text-slate-300" />
+                    )}
+                    <div className="min-w-0">
+                      <p
+                        className={`text-sm font-medium ${
+                          step.done ? 'text-slate-500 line-through' : 'text-[#0B1D2E]'
+                        }`}
+                      >
+                        {step.label}
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-500">{step.detail}</p>
+                    </div>
+                  </div>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[#0B6B7C]" />
+                </button>
+              ))}
+            </div>
+          )}
         </Panel>
 
         <Panel
@@ -167,15 +396,26 @@ export function DashboardModule({
           }
         >
           {school.announcements.length === 0 ? (
-            <p className="text-xs text-slate-500">No announcements published yet.</p>
+            <div className="rounded-xl bg-[#F8FAFC] px-4 py-8 text-center">
+              <p className="text-xs font-medium text-slate-600">No announcements published yet.</p>
+              {canAccessSection(session.role, 'communication') && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('communication')}
+                  className="mt-2 text-xs font-semibold text-[#0B6B7C] hover:underline"
+                >
+                  Post your first notice
+                </button>
+              )}
+            </div>
           ) : (
             <ul className="divide-y divide-slate-100">
               {school.announcements
                 .slice(-5)
                 .reverse()
                 .map((a) => (
-                  <li key={a.id} className="py-2.5 first:pt-0 last:pb-0">
-                    <p className="text-sm leading-snug text-slate-800">{a.message}</p>
+                  <li key={a.id} className="py-3 first:pt-0 last:pb-0">
+                    <p className="text-sm leading-snug text-[#0B1D2E]">{a.message}</p>
                     <p className="mt-1 text-xs text-slate-500">
                       {a.audience} · {new Date(a.at).toLocaleDateString()}
                     </p>
@@ -185,6 +425,34 @@ export function DashboardModule({
           )}
         </Panel>
       </div>
+
+      {/* Quick Actions Grid */}
+      <Panel title="Quick Actions" subtitle={`Shortcuts available for ${ROLE_LABELS[session.role]}`}>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {quickActions.map((a) => {
+            const Icon = a.icon;
+            return (
+              <button
+                key={a.section}
+                type="button"
+                onClick={() => onNavigate(a.section)}
+                className="group flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-[#F8FAFC] px-4 py-3.5 text-left transition-all duration-150 hover:border-[#0B6B7C] hover:bg-white hover:shadow-[0_4px_14px_rgba(11,107,124,0.08)]"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#0B6B7C] shadow-[0_1px_2px_rgba(11,29,46,0.06)] ring-1 ring-slate-200/70 transition-colors group-hover:bg-[#0B6B7C] group-hover:text-white group-hover:ring-[#0B6B7C]">
+                    <Icon className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-[#0B1D2E]">{a.label}</p>
+                    <p className="truncate text-xs text-slate-500">{a.detail}</p>
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[#0B6B7C]" />
+              </button>
+            );
+          })}
+        </div>
+      </Panel>
     </div>
   );
 }

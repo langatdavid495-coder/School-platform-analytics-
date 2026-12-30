@@ -3,6 +3,7 @@ import { Pencil, Printer, Trash2 } from 'lucide-react';
 import { hashSecret } from '../../lib/crypto';
 import { appendAudit, getAccessibleClasses, getAccessibleStudents } from '../../lib/storage';
 import { PATHWAYS, SchoolData, SessionIdentity, StudentRecord } from '../../types/kirwa';
+import { ReleasedDocumentsPanel } from '../ReleasedDocumentsPanel';
 import {
   Button,
   DataTable,
@@ -213,6 +214,10 @@ export function StudentsModule({
           ) : undefined
         }
       />
+
+      {session.role === 'CT' && (
+        <ReleasedDocumentsPanel school={school} session={session} />
+      )}
 
       {classes.length === 0 ? (
         <EmptyState

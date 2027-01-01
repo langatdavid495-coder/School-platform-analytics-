@@ -70,6 +70,31 @@ export function normalizeSchool(raw: Partial<SchoolData>, codeHint?: string): Sc
         }))
       : [],
     locked: Boolean(raw.locked),
+    subscription: (() => {
+      const createdAt = raw.createdAt || new Date().toISOString();
+      const defaultTrialEndsAt = new Date(
+        new Date(createdAt).getTime() + 30 * 24 * 60 * 60 * 1000,
+      ).toISOString();
+      const sub = raw.subscription;
+      const trialEndsAt = sub?.trialEndsAt || defaultTrialEndsAt;
+      const subscriptionEndsAt = sub?.subscriptionEndsAt;
+      const now = Date.now();
+      let status: 'trial' | 'active' | 'expired' = 'trial';
+      if (subscriptionEndsAt && new Date(subscriptionEndsAt).getTime() > now) {
+        status = 'active';
+      } else if (new Date(trialEndsAt).getTime() > now) {
+        status = 'trial';
+      } else {
+        status = 'expired';
+      }
+      return {
+        status,
+        trialEndsAt,
+        subscriptionEndsAt,
+        lastPayment: sub?.lastPayment,
+        history: Array.isArray(sub?.history) ? sub.history : [],
+      };
+    })(),
     fees: {
       structures: Array.isArray(raw.fees?.structures) ? raw.fees.structures : [],
       payments: Array.isArray(raw.fees?.payments) ? raw.fees.payments : [],
@@ -96,6 +121,76 @@ export function normalizeSchool(raw: Partial<SchoolData>, codeHint?: string): Sc
   };
 
   return normalized;
+}
+
+export function countSchoolLearners(school: SchoolData): number {
+  let count = 0;
+  if (!school.classes) return 0;
+  Object.values(school.classes).forEach((c) => {
+    if (c?.students) {
+      count += Object.keys(c.students).length;
+    }
+  });
+  return count;
+}
+
+export function calculateSubscriptionFee(learnerCount: number, days: number): number {
+  const learners = Math.max(1, Math.round(Number(learnerCount) || 1));
+  const validDays = Math.max(1, Math.round(Number(days) || 1));
+  // Constant ratio: 30 days = KSh 25 per learner
+  const fee = Math.round(learners * (validDays / 30) * 25);
+  return Math.min(100000, Math.max(1, fee));
+}
+
+export function getSchoolSubscriptionStatus(school: SchoolData): {
+  status: 'trial' | 'active' | 'expired';
+  isUnlocked: boolean;
+  daysRemaining: number;
+  trialEndsAt: string;
+  expiresAt: string;
+  isTrial: boolean;
+} {
+  const createdAt = school.createdAt || new Date().toISOString();
+  const trialEndsAt =
+    school.subscription?.trialEndsAt ||
+    new Date(new Date(createdAt).getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
+  const subscriptionEndsAt = school.subscription?.subscriptionEndsAt;
+  const now = Date.now();
+
+  if (subscriptionEndsAt && new Date(subscriptionEndsAt).getTime() > now) {
+    const diffMs = new Date(subscriptionEndsAt).getTime() - now;
+    const daysRemaining = Math.max(0, Math.ceil(diffMs / (24 * 60 * 60 * 1000)));
+    return {
+      status: 'active',
+      isUnlocked: true,
+      daysRemaining,
+      trialEndsAt,
+      expiresAt: subscriptionEndsAt,
+      isTrial: false,
+    };
+  }
+
+  if (new Date(trialEndsAt).getTime() > now) {
+    const diffMs = new Date(trialEndsAt).getTime() - now;
+    const daysRemaining = Math.max(0, Math.ceil(diffMs / (24 * 60 * 60 * 1000)));
+    return {
+      status: 'trial',
+      isUnlocked: true,
+      daysRemaining,
+      trialEndsAt,
+      expiresAt: trialEndsAt,
+      isTrial: true,
+    };
+  }
+
+  return {
+    status: 'expired',
+    isUnlocked: false,
+    daysRemaining: 0,
+    trialEndsAt,
+    expiresAt: subscriptionEndsAt || trialEndsAt,
+    isTrial: false,
+  };
 }
 
 export function loadSchools(): Record<string, SchoolData> {

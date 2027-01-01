@@ -352,6 +352,27 @@ export function subscribeExams(
   );
 }
 
+export function subscribeStudents(
+  schoolId: string,
+  onUpdate: (students: Array<Record<string, unknown>>) => void,
+): () => void {
+  const q = query(
+    collection(db, 'schools', schoolId, 'students'),
+    where('schoolId', '==', schoolId),
+    limit(1000),
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list = snap.docs.map((d) => d.data());
+      onUpdate(list);
+    },
+    (err) => {
+      console.error('Students listener error:', `schools/${schoolId}/students`, err);
+    },
+  );
+}
+
 export async function lookupSchoolCode(
   rawCode: string,
 ): Promise<{ schoolId: string; code: string; schoolName: string } | null> {
@@ -970,6 +991,7 @@ export async function loadSchoolFromCloud(
       classes,
       exams,
       locked: Boolean(rootData.locked),
+      subscription: rootData.subscription as SchoolData['subscription'],
       fees: {
         structures: feeStructures,
         payments: feePayments,
@@ -1082,7 +1104,8 @@ export async function syncSchoolDiff(
       prev.locked !== next.locked ||
       prev.fees.mpesaEndpoint !== next.fees.mpesaEndpoint ||
       stableJson(prev.profile) !== stableJson(next.profile) ||
-      stableJson(prev.gradingScale) !== stableJson(next.gradingScale))
+      stableJson(prev.gradingScale) !== stableJson(next.gradingScale) ||
+      stableJson(prev.subscription) !== stableJson(next.subscription))
   ) {
     const safeLogo = next.profile.logo.length <= 78000 ? next.profile.logo : '';
     try {
@@ -1101,6 +1124,7 @@ export async function syncSchoolDiff(
           logo: safeLogo,
         },
         locked: Boolean(next.locked),
+        subscription: next.subscription || null,
         gradingScale: next.gradingScale || null,
         mpesaEndpoint: clamp(next.fees.mpesaEndpoint || '', 240),
         updatedAt: serverTimestamp(),

@@ -571,6 +571,7 @@ export function ExamSetterModule({ school, session }: ExamSetterModuleProps) {
     );
     return matched?.phone || '';
   });
+  const [examFee, setExamFee] = useState<number>(2);
   const [paymentState, setPaymentState] = useState<{
     checkoutRequestId: string;
     status: 'pending' | 'paid' | 'failed';
@@ -626,6 +627,7 @@ export function ExamSetterModule({ school, session }: ExamSetterModuleProps) {
         status?: 'pending' | 'paid' | 'generating' | 'consumed' | 'failed';
         receipt?: string;
         resultDesc?: string;
+        amount?: number;
         error?: string;
       };
       if (res.status === 404 || data.status === 'consumed') {
@@ -633,14 +635,15 @@ export function ExamSetterModule({ school, session }: ExamSetterModuleProps) {
         return;
       }
       if (data.status === 'paid') {
+        const paidAmount = data.amount || examFee;
         persistPayment({
           checkoutRequestId: checkoutId,
           status: 'paid',
           receipt: data.receipt,
           provider: 'paystack',
-          message: data.resultDesc || 'KSh 2 payment confirmed! You can now generate your exam paper.',
+          message: data.resultDesc || `KSh ${paidAmount.toLocaleString('en-KE')} payment confirmed! You can now generate your exam paper.`,
         });
-        if (!silent) toast('KSh 2 payment confirmed! Ready to generate exam.', 'success');
+        if (!silent) toast(`KSh ${paidAmount.toLocaleString('en-KE')} payment confirmed! Ready to generate exam.`, 'success');
       } else if (data.status === 'failed') {
         persistPayment({
           checkoutRequestId: checkoutId,
@@ -687,6 +690,7 @@ export function ExamSetterModule({ school, session }: ExamSetterModuleProps) {
         body: JSON.stringify({
           userRole: session.role,
           method,
+          amount: examFee,
           phone: mpesaPhone.trim(),
           schoolCode: school.code,
           userEmail: session.email,
@@ -697,6 +701,7 @@ export function ExamSetterModule({ school, session }: ExamSetterModuleProps) {
         reference?: string;
         authorizationUrl?: string;
         customerMessage?: string;
+        amount?: number;
         status?: 'pending' | 'paid' | 'failed';
         error?: string;
       };
@@ -709,6 +714,7 @@ export function ExamSetterModule({ school, session }: ExamSetterModuleProps) {
           ? data.authorizationUrl
           : undefined;
 
+      const currentAmount = data.amount || examFee;
       persistPayment({
         checkoutRequestId: refId,
         status: data.status === 'paid' ? 'paid' : 'pending',
@@ -718,12 +724,12 @@ export function ExamSetterModule({ school, session }: ExamSetterModuleProps) {
         message:
           data.customerMessage ||
           (method === 'checkout'
-            ? 'Open the Paystack checkout link to complete your KSh 2 payment.'
-            : 'Check your phone and enter your M-Pesa PIN to pay KSh 2.'),
+            ? `Open the Paystack checkout link to complete your KSh ${currentAmount.toLocaleString('en-KE')} payment.`
+            : `Check your phone and enter your M-Pesa PIN to pay KSh ${currentAmount.toLocaleString('en-KE')}.`),
       });
       toast(
         data.status === 'paid'
-          ? 'KSh 2 payment confirmed! Ready to generate exam.'
+          ? `KSh ${currentAmount.toLocaleString('en-KE')} payment confirmed! Ready to generate exam.`
           : method === 'checkout'
             ? 'Paystack checkout link ready!'
             : 'M-Pesa prompt sent via Paystack!',
@@ -790,7 +796,7 @@ export function ExamSetterModule({ school, session }: ExamSetterModuleProps) {
       };
       if (res.status === 402) {
         persistPayment(null);
-        throw new Error(payload.error || 'Pay KSh 2 via Paystack first to generate this exam paper.');
+        throw new Error(payload.error || `Pay KSh ${examFee.toLocaleString('en-KE')} via Paystack first to generate this exam paper.`);
       }
       if (!res.ok || !payload.exam) {
         throw new Error(payload.error || 'Could not generate examination.');
@@ -820,7 +826,7 @@ export function ExamSetterModule({ school, session }: ExamSetterModuleProps) {
       setActiveExam(generated);
       setViewMode('paper');
       persistPayment(null);
-      toast('Exam generated! (KSh 2 Paystack credit used)', 'success');
+      toast(`Exam generated! (KSh ${examFee.toLocaleString('en-KE')} Paystack credit used)`, 'success');
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Exam generation failed.', 'error');
     } finally {
@@ -1077,13 +1083,13 @@ ${node.innerHTML}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="text-xs font-semibold text-[#0B1D2E]">
-                      Exam Setter Fee: <span className="text-emerald-700">KSh 2</span> per paper
+                      Exam Setter Fee: <span className="text-emerald-700">KSh {examFee.toLocaleString('en-KE')}</span> per paper (Max: KSh 100,000)
                     </p>
                     <p className="text-[11px] text-slate-600">
                       {paystackInfo?.configured
                         ? paystackInfo.mode === 'live'
-                          ? 'Paystack Live Mode ready — your M-Pesa prompt pops up on your phone immediately.'
-                          : 'Paystack Test Mode: use 0710000000 to test instantly, or add your Live Key (sk_live_...) in Settings > Secrets for real M-Pesa prompts.'
+                          ? 'Paystack Live Mode ready — your M-Pesa prompt will pop up on your phone immediately.'
+                          : 'Paystack Test Mode: use test phone 0710000000, or switch to your Live Key (sk_live_...) in Settings > Secrets for real phone prompts.'
                         : 'Add PAYSTACK_SECRET_KEY in Settings > Secrets to activate payments.'}
                     </p>
                   </div>
@@ -1096,7 +1102,7 @@ ${node.innerHTML}
 
                 {paymentState?.status !== 'paid' && (
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12 sm:items-end">
-                    <div className="sm:col-span-5">
+                    <div className="sm:col-span-4">
                       <Field label="M-Pesa Phone Number">
                         <input
                           className={`${inputCls} font-mono`}
@@ -1106,14 +1112,26 @@ ${node.innerHTML}
                         />
                       </Field>
                     </div>
-                    <div className="sm:col-span-7 flex flex-wrap gap-2">
+                    <div className="sm:col-span-3">
+                      <Field label="Fee (KSh, Max 100,000)">
+                        <input
+                          type="number"
+                          min={1}
+                          max={100000}
+                          className={`${inputCls} font-mono`}
+                          value={examFee}
+                          onChange={(e) => setExamFee(Math.max(1, Math.min(100000, Number(e.target.value) || 1)))}
+                        />
+                      </Field>
+                    </div>
+                    <div className="sm:col-span-5 flex flex-wrap gap-2">
                       <Button
                         type="button"
                         variant="success"
                         disabled={paying}
                         onClick={() => void handlePayExamFee('mpesa')}
                       >
-                        {paying ? 'Sending…' : 'Pay KSh 2 (M-Pesa)'}
+                        {paying ? 'Sending…' : `Pay KSh ${examFee.toLocaleString('en-KE')} (M-Pesa)`}
                       </Button>
                       <Button
                         type="button"
@@ -1121,7 +1139,7 @@ ${node.innerHTML}
                         disabled={paying}
                         onClick={() => void handlePayExamFee('checkout')}
                       >
-                        Pay KSh 2 (Checkout Link)
+                        Pay KSh {examFee.toLocaleString('en-KE')} (Link)
                       </Button>
                     </div>
                   </div>
@@ -1189,7 +1207,7 @@ ${node.innerHTML}
                     ? 'Generating exam paper…'
                     : paymentState?.status === 'paid'
                       ? 'Generate Printable Exam Paper'
-                      : 'Pay KSh 2 to Generate Exam'}
+                      : `Pay KSh ${examFee.toLocaleString('en-KE')} to Generate Exam`}
                 </Button>
               </div>
             </form>

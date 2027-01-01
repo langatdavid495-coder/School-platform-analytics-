@@ -87,12 +87,22 @@ export function AuthView({
       toast('Signed in with Google.', 'success');
     } catch (err) {
       const code = (err as { code?: string })?.code || '';
+      const msg = err instanceof Error ? err.message : String(err);
       if (code === 'auth/popup-closed-by-user') {
         setError('Sign-in popup was closed before completing. Tap Continue with Google to try again.');
       } else if (code === 'auth/popup-blocked') {
         setError('Popup blocked by browser. Allow popups for this site and tap Continue with Google.');
+      } else if (code === 'auth/unauthorized-domain' || /unauthorized-domain/i.test(msg)) {
+        const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+        setError(
+          `Domain "${host}" is not authorized in your Firebase console yet. Please add "${host}" under Firebase Console → Authentication → Settings → Authorized domains.`,
+        );
+      } else if (code === 'auth/configuration-not-found' || /configuration-not-found/i.test(msg)) {
+        setError(
+          'Google Sign-In is not enabled yet in this Firebase project. In Firebase Console, go to Authentication → Sign-in method, click Google, toggle Enable, select support email, and click Save.',
+        );
       } else {
-        setError(err instanceof Error ? err.message : 'Google sign-in failed. Please try again.');
+        setError(msg || 'Google sign-in failed. Please try again.');
       }
     } finally {
       setBusy(false);

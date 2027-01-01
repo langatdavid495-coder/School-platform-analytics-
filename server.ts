@@ -789,6 +789,7 @@ app.post('/api/exam-setter/pay-paystack', async (req, res) => {
     const body = (req.body || {}) as {
       userRole?: unknown;
       method?: unknown;
+      amount?: unknown;
       phone?: unknown;
       schoolCode?: unknown;
       userEmail?: unknown;
@@ -798,6 +799,11 @@ app.post('/api/exam-setter/pay-paystack', async (req, res) => {
       res.status(403).json({ error: 'Only teachers and academic staff can purchase exam papers.' });
       return;
     }
+
+    const requestedAmount = Number(body.amount);
+    const amountKes = Number.isFinite(requestedAmount) && requestedAmount >= 1
+      ? Math.min(100000, Math.round(requestedAmount))
+      : EXAM_SETTER_FEE_KES;
 
     const method = body.method === 'checkout' ? 'checkout' : 'mpesa';
     const email = safePaystackEmail(body.userEmail);
@@ -816,7 +822,7 @@ app.post('/api/exam-setter/pay-paystack', async (req, res) => {
 
       const { status: httpStatus, data } = await paystackRequest('POST', '/charge', cfg.key, {
         email,
-        amount: EXAM_SETTER_FEE_KES * 100,
+        amount: amountKes * 100,
         currency: 'KES',
         reference,
         mobile_money: {
@@ -848,11 +854,11 @@ app.post('/api/exam-setter/pay-paystack', async (req, res) => {
         checkoutRequestId: finalRef,
         provider: 'paystack',
         phone,
-        amount: EXAM_SETTER_FEE_KES,
+        amount: amountKes,
         status: 'pending',
         resultDesc: String(
           chargeData.display_text ||
-            `Pay KSh ${EXAM_SETTER_FEE_KES} via M-Pesa prompt sent to ${phone}. Waiting for confirmation…`,
+            `Pay KSh ${amountKes.toLocaleString('en-KE')} via M-Pesa prompt sent to ${phone}. Waiting for confirmation…`,
         ),
         schoolCode,
         userEmail: email,
@@ -862,7 +868,7 @@ app.post('/api/exam-setter/pay-paystack', async (req, res) => {
       if (String(chargeData.status || '').toLowerCase() === 'success') {
         record.status = 'paid';
         record.receipt = finalRef;
-        record.resultDesc = `KSh ${EXAM_SETTER_FEE_KES} payment confirmed via Paystack!`;
+        record.resultDesc = `KSh ${amountKes.toLocaleString('en-KE')} payment confirmed via Paystack!`;
       }
       examPayments.set(finalRef, record);
       saveExamPayments();
@@ -873,7 +879,7 @@ app.post('/api/exam-setter/pay-paystack', async (req, res) => {
         method: 'mpesa',
         checkoutRequestId: finalRef,
         reference: finalRef,
-        amount: EXAM_SETTER_FEE_KES,
+        amount: amountKes,
         mode: cfg.mode,
         status: record.status,
         customerMessage: record.resultDesc,
@@ -885,7 +891,7 @@ app.post('/api/exam-setter/pay-paystack', async (req, res) => {
     const callbackUrl = safePaystackCallbackUrl();
     const initPayload: Record<string, unknown> = {
       email,
-      amount: EXAM_SETTER_FEE_KES * 100,
+      amount: amountKes * 100,
       currency: 'KES',
       reference,
       channels: ['mobile_money', 'card'],
@@ -918,9 +924,9 @@ app.post('/api/exam-setter/pay-paystack', async (req, res) => {
       checkoutRequestId: finalRef,
       provider: 'paystack',
       phone: '',
-      amount: EXAM_SETTER_FEE_KES,
+      amount: amountKes,
       status: 'pending',
-      resultDesc: `Open the Paystack checkout link to pay KSh ${EXAM_SETTER_FEE_KES}.`,
+      resultDesc: `Open the Paystack checkout link to pay KSh ${amountKes.toLocaleString('en-KE')}.`,
       schoolCode,
       userEmail: email,
       createdAt: nowIso,
@@ -936,7 +942,7 @@ app.post('/api/exam-setter/pay-paystack', async (req, res) => {
       checkoutRequestId: finalRef,
       reference: finalRef,
       authorizationUrl: authUrl,
-      amount: EXAM_SETTER_FEE_KES,
+      amount: amountKes,
       mode: cfg.mode,
       status: 'pending',
       customerMessage: record.resultDesc,
@@ -1689,6 +1695,333 @@ app.get('/api/paystack/verify/:reference', async (req, res) => {
   }
 });
 
+interface SchoolSubscriptionRecord {
+  reference: string;
+  schoolCode: string;
+  schoolName: string;
+  days: number;
+  learnerCount: number;
+  amount: number;
+  status: 'pending' | 'paid' | 'failed';
+  provider: 'paystack';
+  phone?: string;
+  email?: string;
+  receipt?: string;
+  resultDesc?: string;
+  authorizationUrl?: string;
+  createdAt: string;
+  updatedAt: string;
+  expiresAt?: string;
+  lastQueriedAt?: number;
+}
+
+const SUBSCRIPTIONS_FILE = path.join(__dirname, '.kirwa-school-subscriptions.json');
+const schoolSubscriptions = new Map<string, SchoolSubscriptionRecord>();
+
+function loadSchoolSubscriptions() {
+  try {
+    if (!fs.existsSync(SUBSCRIPTIONS_FILE)) return;
+    const raw = JSON.parse(fs.readFileSync(SUBSCRIPTIONS_FILE, 'utf8')) as SchoolSubscriptionRecord[];
+    if (Array.isArray(raw)) {
+      raw.forEach((rec) => {
+        if (rec?.reference) {
+          schoolSubscriptions.set(rec.reference, rec);
+        }
+      });
+    }
+  } catch {
+    // ignore
+  }
+}
+
+function saveSchoolSubscriptions() {
+  try {
+    fs.writeFileSync(
+      SUBSCRIPTIONS_FILE,
+      JSON.stringify(Array.from(schoolSubscriptions.values()), null, 2),
+      'utf8',
+    );
+  } catch {
+    // ignore
+  }
+}
+
+loadSchoolSubscriptions();
+
+async function verifyAndUpdatePaystackSubscription(record: SchoolSubscriptionRecord): Promise<void> {
+  const cfg = getPaystackConfig();
+  if (!cfg.configured || !cfg.key) return;
+  const { status: httpStatus, data } = await paystackRequest(
+    'GET',
+    `/transaction/verify/${encodeURIComponent(record.reference)}`,
+    cfg.key,
+  );
+  if (httpStatus >= 200 && httpStatus < 300) {
+    const tx = (data.data || {}) as Record<string, unknown>;
+    const txStatus = String(tx.status || '').toLowerCase();
+    const amountMinor = Number(tx.amount || 0);
+    if (txStatus === 'success' && amountMinor >= record.amount * 100) {
+      record.status = 'paid';
+      record.receipt = String(tx.receipt_number || tx.reference || record.reference);
+      record.resultDesc = `KSh ${record.amount.toLocaleString('en-KE')} payment confirmed via Paystack (${String(tx.channel || 'mpesa')}).`;
+      record.updatedAt = new Date().toISOString();
+      if (!record.expiresAt) {
+        record.expiresAt = new Date(Date.now() + record.days * 24 * 60 * 60 * 1000).toISOString();
+      }
+      saveSchoolSubscriptions();
+    } else if (txStatus === 'failed' || txStatus === 'abandoned') {
+      record.status = 'failed';
+      record.resultDesc = String(tx.gateway_response || 'Payment was cancelled or failed.');
+      record.updatedAt = new Date().toISOString();
+      saveSchoolSubscriptions();
+    }
+  }
+}
+
+app.get('/api/school/subscription-rates', (_req, res) => {
+  res.json({
+    ok: true,
+    baseDays: 30,
+    ratePerLearner: 25,
+    dailyRatePerLearner: 25 / 30,
+    maxFeeKes: 100000,
+    formula: 'Math.round(learnerCount * (days / 30) * 25)',
+  });
+});
+
+app.post('/api/school/subscribe-paystack', async (req, res) => {
+  try {
+    const cfg = getPaystackConfig();
+    const body = req.body as {
+      schoolCode?: unknown;
+      schoolName?: unknown;
+      days?: unknown;
+      learnerCount?: unknown;
+      phone?: unknown;
+      userEmail?: unknown;
+      method?: unknown;
+    };
+
+    const schoolCode = String(body.schoolCode || '').trim().toUpperCase();
+    if (!schoolCode) {
+      res.status(400).json({ error: 'School code is required.' });
+      return;
+    }
+    const schoolName = String(body.schoolName || schoolCode).trim().slice(0, 160);
+    const days = Math.max(1, Math.round(Number(body.days) || 30));
+    const learnerCount = Math.max(1, Math.round(Number(body.learnerCount) || 1));
+    const amountKes = Math.min(100000, Math.max(1, Math.round(learnerCount * (days / 30) * 25)));
+    const method = String(body.method || 'mpesa').toLowerCase();
+    const reference = `KIRWA-SUB-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
+    const email = safePaystackEmail(body.userEmail);
+
+    if (!cfg.configured) {
+      res.status(503).json({
+        error: 'Paystack is not configured yet. Add PAYSTACK_SECRET_KEY in Settings > Secrets to enable live M-Pesa prompts.',
+      });
+      return;
+    }
+
+    if (method === 'mpesa' || body.phone) {
+      const phone = normalizePaystackKenyaPhone(body.phone);
+      if (!phone) {
+        res.status(400).json({
+          error: 'Please enter a valid Kenyan Safaricom phone number (e.g. 07XXXXXXXX or 01XXXXXXXX).',
+        });
+        return;
+      }
+
+      const { status: httpStatus, data } = await paystackRequest('POST', '/charge', cfg.key, {
+        amount: amountKes * 100,
+        email,
+        currency: 'KES',
+        reference,
+        mobile_money: {
+          phone,
+          provider: 'mpesa',
+        },
+        metadata: {
+          type: 'school_subscription',
+          schoolCode,
+          schoolName,
+          days,
+          learnerCount,
+          amountKes,
+        },
+      });
+
+      const tx = (data.data || {}) as Record<string, unknown>;
+      const chargeStatus = String(tx.status || '').toLowerCase();
+
+      if (httpStatus >= 400 || !data.status) {
+        const rawErr = String(data.message || 'Paystack could not start the M-Pesa prompt.');
+        const isTestRealSimErr =
+          cfg.mode === 'test' &&
+          (rawErr.toLowerCase().includes('charge attempted') ||
+            rawErr.toLowerCase().includes('offline') ||
+            rawErr.toLowerCase().includes('could not be initiated'));
+        const friendlyErr = isTestRealSimErr
+          ? 'Paystack Test Mode does not send real M-Pesa prompts to live phone numbers. Use 0710000000 to test simulation now, or replace PAYSTACK_SECRET_KEY with your Live Secret Key (sk_live_...) in Settings > Secrets for real phone prompts.'
+          : rawErr;
+
+        res.status(httpStatus === 400 ? 400 : 502).json({
+          error: friendlyErr,
+          reference,
+          mode: cfg.mode,
+        });
+        return;
+      }
+
+      const isImmediateSuccess = chargeStatus === 'success';
+      const record: SchoolSubscriptionRecord = {
+        reference,
+        schoolCode,
+        schoolName,
+        days,
+        learnerCount,
+        amount: amountKes,
+        status: isImmediateSuccess ? 'paid' : 'pending',
+        provider: 'paystack',
+        phone,
+        email,
+        receipt: isImmediateSuccess ? String(tx.receipt_number || reference) : undefined,
+        resultDesc: isImmediateSuccess
+          ? `KSh ${amountKes.toLocaleString('en-KE')} payment confirmed via Paystack!`
+          : `M-Pesa payment prompt sent to ${phone}. Enter your M-Pesa PIN on your phone to complete.`,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        expiresAt: isImmediateSuccess
+          ? new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString()
+          : undefined,
+      };
+
+      schoolSubscriptions.set(reference, record);
+      saveSchoolSubscriptions();
+
+      res.json({
+        ok: true,
+        reference,
+        amount: amountKes,
+        days,
+        learnerCount,
+        status: record.status,
+        customerMessage: record.resultDesc,
+        expiresAt: record.expiresAt,
+        receipt: record.receipt,
+        mode: cfg.mode,
+      });
+      return;
+    }
+
+    // Hosted Paystack Checkout
+    const callbackUrl = safePaystackCallbackUrl();
+    const { status: httpStatus, data } = await paystackRequest(
+      'POST',
+      '/transaction/initialize',
+      cfg.key,
+      {
+        amount: amountKes * 100,
+        email,
+        currency: 'KES',
+        reference,
+        callback_url: callbackUrl,
+        channels: ['mobile_money', 'card', 'bank'],
+        metadata: {
+          type: 'school_subscription',
+          schoolCode,
+          schoolName,
+          days,
+          learnerCount,
+          amountKes,
+        },
+      },
+    );
+
+    if (httpStatus >= 400 || !data.status) {
+      res.status(502).json({
+        error: String(data.message || 'Paystack could not create checkout link.'),
+      });
+      return;
+    }
+
+    const initData = (data.data || {}) as Record<string, unknown>;
+    const authorizationUrl = String(initData.authorization_url || '');
+
+    const record: SchoolSubscriptionRecord = {
+      reference,
+      schoolCode,
+      schoolName,
+      days,
+      learnerCount,
+      amount: amountKes,
+      status: 'pending',
+      provider: 'paystack',
+      email,
+      authorizationUrl,
+      resultDesc: `Open Paystack to pay KSh ${amountKes.toLocaleString('en-KE')}.`,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    schoolSubscriptions.set(reference, record);
+    saveSchoolSubscriptions();
+
+    res.json({
+      ok: true,
+      reference,
+      amount: amountKes,
+      days,
+      learnerCount,
+      authorizationUrl,
+      customerMessage: record.resultDesc,
+      mode: cfg.mode,
+    });
+  } catch (err) {
+    res.status(502).json({
+      error: err instanceof Error ? err.message : 'Unable to start school subscription payment.',
+    });
+  }
+});
+
+app.get('/api/school/subscription/:reference', async (req, res) => {
+  try {
+    const reference = String(req.params.reference || '').trim();
+    const record = schoolSubscriptions.get(reference);
+    if (!record) {
+      res.status(404).json({ error: 'Subscription payment reference not found.' });
+      return;
+    }
+
+    if (record.status === 'pending' && Date.now() - (record.lastQueriedAt || 0) >= 900) {
+      record.lastQueriedAt = Date.now();
+      try {
+        await verifyAndUpdatePaystackSubscription(record);
+      } catch {
+        // keep pending
+      }
+    }
+
+    res.json({
+      ok: true,
+      reference: record.reference,
+      schoolCode: record.schoolCode,
+      schoolName: record.schoolName,
+      status: record.status,
+      amount: record.amount,
+      days: record.days,
+      learnerCount: record.learnerCount,
+      receipt: record.receipt || '',
+      resultDesc: record.resultDesc || '',
+      expiresAt: record.expiresAt,
+      paidAt: record.status === 'paid' ? record.updatedAt : null,
+    });
+  } catch (err) {
+    res.status(502).json({
+      error: err instanceof Error ? err.message : 'Unable to query subscription status.',
+    });
+  }
+});
+
 app.post('/api/paystack/webhook', (req, res) => {
   const cfg = getPaystackConfig();
   if (!cfg.configured) {
@@ -1734,6 +2067,16 @@ app.post('/api/paystack/webhook', (req, res) => {
       existing.resultDesc = `KSh ${existing.amount} payment confirmed via Paystack (${String(payload.data?.channel || 'payment')}).`;
       existing.updatedAt = new Date().toISOString();
       saveExamPayments();
+    }
+
+    const existingSub = schoolSubscriptions.get(ref);
+    if (existingSub && existingSub.status === 'pending' && amountMinor >= existingSub.amount * 100) {
+      existingSub.status = 'paid';
+      existingSub.receipt = String(payload.data?.receipt_number || ref);
+      existingSub.resultDesc = `KSh ${existingSub.amount} subscription payment confirmed via Paystack (${String(payload.data?.channel || 'mpesa')}).`;
+      existingSub.updatedAt = new Date().toISOString();
+      existingSub.expiresAt = new Date(Date.now() + existingSub.days * 24 * 60 * 60 * 1000).toISOString();
+      saveSchoolSubscriptions();
     }
   }
 

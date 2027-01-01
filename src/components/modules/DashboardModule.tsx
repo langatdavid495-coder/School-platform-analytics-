@@ -13,6 +13,8 @@ import {
   Lock,
   School,
   Shield,
+  ShieldCheck,
+  Sparkles,
   Users,
   Wallet,
 } from 'lucide-react';
@@ -26,7 +28,14 @@ import {
   YAxis,
 } from 'recharts';
 import libraryBannerImg from '../../assets/images/dashboard_school_banner_1798520155097.jpg';
-import { canAccessSection, getAccessibleClasses, getAccessibleStudents } from '../../lib/storage';
+import {
+  canAccessSection,
+  canManageSchool,
+  countSchoolLearners,
+  getAccessibleClasses,
+  getAccessibleStudents,
+  getSchoolSubscriptionStatus,
+} from '../../lib/storage';
 import { NavSection, ROLE_LABELS, SchoolData, SessionIdentity } from '../../types/kirwa';
 import { ReleasedDocumentsPanel } from '../ReleasedDocumentsPanel';
 import { Button, DataTable, PageHeader, Panel, StatCard } from '../UI';
@@ -36,12 +45,16 @@ export function DashboardModule({
   session,
   searchQuery,
   onNavigate,
+  onOpenSubscription,
 }: {
   school: SchoolData;
   session: SessionIdentity;
   searchQuery: string;
   onNavigate: (section: NavSection) => void;
+  onOpenSubscription?: () => void;
 }) {
+  const subStatus = useMemo(() => getSchoolSubscriptionStatus(school), [school]);
+  const isManager = canManageSchool(session.role);
   const students = getAccessibleStudents(school, session);
   const classes = getAccessibleClasses(school, session);
   const today = new Date().toISOString().slice(0, 10);
@@ -244,9 +257,121 @@ export function DashboardModule({
                 Reports &amp; Release
               </Button>
             )}
+            {isManager && onOpenSubscription && (
+              <Button
+                variant="secondary"
+                onClick={onOpenSubscription}
+                className="border-white/25 bg-white/12 text-white backdrop-blur-sm hover:border-white/40 hover:bg-white/20"
+              >
+                <Wallet className="h-4 w-4" />
+                License &amp; Rates
+              </Button>
+            )}
           </div>
         </div>
       </section>
+
+      {/* Subscription & License Status Banner */}
+      {subStatus.status === 'expired' && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-rose-300 bg-rose-50/95 px-5 py-4 shadow-[0_1px_3px_rgba(11,29,46,0.03)] sm:flex-row sm:items-center sm:justify-between animate-soft-in">
+          <div className="flex items-start gap-3">
+            <div className="rounded-xl bg-rose-100 p-2 text-rose-700 shrink-0">
+              <Lock className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="font-display text-sm font-semibold text-rose-950">
+                School License &amp; Free Trial Expired
+              </p>
+              <p className="mt-0.5 text-xs text-rose-800 leading-relaxed">
+                Your 30-day free trial or license period has concluded. Renew now with our ratio-based
+                holiday-exempt rate (30 days = KSh 25/learner) to unlock all school activities.
+              </p>
+            </div>
+          </div>
+          {isManager && onOpenSubscription ? (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={onOpenSubscription}
+              className="bg-rose-600 hover:bg-rose-700 text-white shrink-0 font-medium shadow-sm"
+            >
+              Renew &amp; Unlock License
+            </Button>
+          ) : (
+            <p className="text-xs text-rose-700 italic shrink-0">
+              Contact Head of Examination / Principal to renew.
+            </p>
+          )}
+        </div>
+      )}
+
+      {subStatus.status === 'trial' && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-sky-200 bg-sky-50/80 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl bg-sky-100 p-2 text-[#0B6B7C] shrink-0">
+              <Sparkles className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="font-display text-xs font-semibold text-sky-950">
+                1-Month Free Trial Active · {subStatus.daysRemaining} days remaining
+              </p>
+              <p className="text-[11px] text-sky-800">
+                All school activities unlocked until{' '}
+                {new Date(subStatus.expiresAt).toLocaleDateString('en-KE', {
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric',
+                })}
+                . You can renew early to cover holidays and next term smoothly.
+              </p>
+            </div>
+          </div>
+          {isManager && onOpenSubscription && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={onOpenSubscription}
+              className="border-sky-300 text-[#0B6B7C] hover:bg-sky-100/70 shrink-0 text-xs"
+            >
+              View Rates &amp; Extend
+            </Button>
+          )}
+        </div>
+      )}
+
+      {subStatus.status === 'active' && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl bg-emerald-100 p-2 text-emerald-700 shrink-0">
+              <ShieldCheck className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="font-display text-xs font-semibold text-emerald-950">
+                School License Active · {subStatus.daysRemaining} days remaining
+              </p>
+              <p className="text-[11px] text-emerald-800">
+                Valid until{' '}
+                {new Date(subStatus.expiresAt).toLocaleDateString('en-KE', {
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric',
+                })}{' '}
+                (covering {school.subscription?.lastPayment?.learnerCount || countSchoolLearners(school)} learners).
+              </p>
+            </div>
+          </div>
+          {isManager && onOpenSubscription && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={onOpenSubscription}
+              className="border-emerald-300 text-emerald-800 hover:bg-emerald-100/70 shrink-0 text-xs"
+            >
+              Extend Period
+            </Button>
+          )}
+        </div>
+      )}
 
       {session.role === 'HOE' && pendingStaff > 0 && (
         <div className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 px-5 py-4 shadow-[0_1px_3px_rgba(11,29,46,0.03)] sm:flex-row sm:items-center sm:justify-between">

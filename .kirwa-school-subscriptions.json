@@ -1,0 +1,53 @@
+[
+  {
+    "reference": "KIRWA-SUB-464775CCD3EA",
+    "schoolCode": "TEST01",
+    "schoolName": "Test High School",
+    "days": 25,
+    "learnerCount": 100,
+    "amount": 2083,
+    "status": "paid",
+    "provider": "paystack",
+    "phone": "+254710000000",
+    "email": "test@kirwa.co.ke",
+    "receipt": "10101",
+    "resultDesc": "KSh 2,083 payment confirmed via Paystack!",
+    "createdAt": "2027-01-01T07:57:34.977Z",
+    "updatedAt": "2027-01-01T07:57:34.977Z",
+    "expiresAt": "2027-01-26T07:57:34.977Z"
+  },
+  {
+    "reference": "KIRWA-SUB-BE948DDB648A",
+    "schoolCode": "TEST01",
+    "schoolName": "Test School",
+    "days": 15,
+    "learnerCount": 100,
+    "amount": 1250,
+    "status": "paid",
+    "provider": "paystack",
+    "phone": "+254710000000",
+    "email": "hos@school.ac.ke",
+    "receipt": "10101",
+    "resultDesc": "KSh 1,250 payment confirmed via Paystack!",
+    "createdAt": "2027-01-01T08:00:28.083Z",
+    "updatedAt": "2027-01-01T08:00:28.083Z",
+    "expiresAt": "2027-01-16T08:00:28.083Z"
+  },
+  {
+    "reference": "KIRWA-SUB-C5964756353B",
+    "schoolCode": "TEST01",
+    "schoolName": "Test School",
+    "days": 90,
+    "learnerCount": 100,
+    "amount": 7500,
+    "status": "paid",
+    "provider": "paystack",
+    "phone": "+254710000000",
+    "email": "hos@school.ac.ke",
+    "receipt": "10101",
+    "resultDesc": "KSh 7,500 payment confirmed via Paystack!",
+    "createdAt": "2027-01-01T08:00:30.159Z",
+    "updatedAt": "2027-01-01T08:00:30.159Z",
+    "expiresAt": "2027-04-01T08:00:30.159Z"
+  }
+]

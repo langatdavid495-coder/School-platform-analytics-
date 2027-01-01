@@ -207,9 +207,22 @@ service cloud.firestore {
       );
     }
 
+    function isValidSubscription(s) {
+      return s == null || (
+        s is map
+        && s.keys().hasAll(['status', 'trialEndsAt'])
+        && s.keys().hasOnly(['status', 'trialEndsAt', 'subscriptionEndsAt', 'lastPayment', 'history'])
+        && s.status in ['trial', 'active', 'expired']
+        && s.trialEndsAt is string && s.trialEndsAt.size() <= 64
+        && (!('subscriptionEndsAt' in s) || s.subscriptionEndsAt == null || (s.subscriptionEndsAt is string && s.subscriptionEndsAt.size() <= 64))
+        && (!('lastPayment' in s) || s.lastPayment == null || (s.lastPayment is map && s.lastPayment.size() <= 15))
+        && (!('history' in s) || (s.history is list && s.history.size() <= 50 && (s.history.size() == 0 || s.history[0] is map)))
+      );
+    }
+
     function isValidSchool(d) {
       return d.keys().hasAll(['schoolId', 'code', 'name', 'county', 'ownerId', 'hoeName', 'hoeEmail', 'hoePhone', 'profile', 'locked', 'mpesaEndpoint', 'createdAt', 'updatedAt'])
-        && d.keys().hasOnly(['schoolId', 'code', 'name', 'county', 'ownerId', 'hoeName', 'hoeEmail', 'hoePhone', 'profile', 'locked', 'gradingScale', 'mpesaEndpoint', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['schoolId', 'code', 'name', 'county', 'ownerId', 'hoeName', 'hoeEmail', 'hoePhone', 'profile', 'locked', 'subscription', 'gradingScale', 'mpesaEndpoint', 'createdAt', 'updatedAt'])
         && isValidId(d.schoolId)
         && d.code is string && d.code.size() >= 2 && d.code.size() <= 32
         && d.name is string && d.name.size() >= 1 && d.name.size() <= 160
@@ -220,6 +233,7 @@ service cloud.firestore {
         && d.hoePhone is string && d.hoePhone.size() <= 40
         && isValidProfileMap(d.profile)
         && d.locked is bool
+        && (!('subscription' in d) || isValidSubscription(d.subscription))
         && (!('gradingScale' in d) || isValidGradingScale(d.gradingScale))
         && d.mpesaEndpoint is string && d.mpesaEndpoint.size() <= 240
         && d.createdAt is timestamp
@@ -450,7 +464,7 @@ service cloud.firestore {
           (
             isSchoolManager(schoolId) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'name', 'county', 'hoeName', 'hoePhone', 'profile', 'locked', 'gradingScale', 'mpesaEndpoint', 'updatedAt'
+              'name', 'county', 'hoeName', 'hoePhone', 'profile', 'locked', 'subscription', 'gradingScale', 'mpesaEndpoint', 'updatedAt'
             ])
           )
         );

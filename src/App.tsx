@@ -17,6 +17,7 @@ import {
   Home,
   IdCard,
   LayoutGrid,
+  Lock,
   LogOut,
   Menu,
   MessageCircle,
@@ -50,6 +51,7 @@ import { ExamSetterModule } from './components/modules/ExamSetterModule';
 import { ProgressTrendsModule } from './components/modules/ProgressTrendsModule';
 import { CardsPassesModule } from './components/modules/CardsPassesModule';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAControls';
+import { SchoolSubscriptionModal } from './components/SchoolSubscriptionModal';
 import {
   AuditLogModule,
   BackupModule,
@@ -88,13 +90,16 @@ import {
   subscribeExams,
   subscribeGradeReleases,
   subscribeSchoolMember,
+  subscribeStudents,
   subscribeUserMemberships,
   syncSchoolDiff,
 } from './lib/firestoreStore';
 import {
   canAccessSection,
+  canManageSchool,
   clearSession,
   getDefaultSectionForRole,
+  getSchoolSubscriptionStatus,
   saveSchool,
 } from './lib/storage';
 import { NavSection, ROLE_LABELS, SchoolData, SessionIdentity } from './types/kirwa';
@@ -161,6 +166,7 @@ function KirwaApp() {
   const [section, setSection] = useState<NavSection>('dashboard');
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [subModalOpen, setSubModalOpen] = useState(false);
   const [initialMeetCode, setInitialMeetCode] = useState<string>(() => {
     try {
       return new URLSearchParams(window.location.search).get('meet') || '';
@@ -172,6 +178,25 @@ function KirwaApp() {
   const schoolRef = useRef<SchoolData | null>(null);
   const initialMeetCodeRef = useRef<string>(initialMeetCode);
   const syncChainRef = useRef<Promise<void>>(Promise.resolve());
+  const autoPromptedExpiredRef = useRef<string | null>(null);
+
+  const subscriptionStatus = useMemo(
+    () => (school ? getSchoolSubscriptionStatus(school) : null),
+    [school],
+  );
+
+  useEffect(() => {
+    if (
+      school &&
+      session &&
+      subscriptionStatus?.status === 'expired' &&
+      canManageSchool(session.role) &&
+      autoPromptedExpiredRef.current !== school.code
+    ) {
+      autoPromptedExpiredRef.current = school.code;
+      setSubModalOpen(true);
+    }
+  }, [school, session, subscriptionStatus]);
 
   useEffect(() => {
     schoolRef.current = school;
@@ -457,9 +482,46 @@ function KirwaApp() {
       });
     });
 
+    const unsubStudents = subscribeStudents(activeSchoolId, (liveStudents) => {
+      setSchool((prev) => {
+        if (!prev) return prev;
+        const nextClasses = { ...prev.classes };
+        liveStudents.forEach((st: Record<string, unknown>) => {
+          const cn = String(st.className || '');
+          const adm = String(st.adm || st.id || '');
+          if (!cn || !adm) return;
+          if (!nextClasses[cn]) {
+            nextClasses[cn] = { system: 'CBC', pathway: '', subjects: [], students: {}, teacherEmail: '' };
+          }
+          nextClasses[cn] = {
+            ...nextClasses[cn],
+            students: {
+              ...nextClasses[cn].students,
+              [adm]: {
+                adm,
+                name: String(st.name || adm),
+                className: cn,
+                parentPhone: String(st.parentPhone || ''),
+                assessmentNumber: String(st.assessmentNumber || ''),
+                pathway: String(st.pathway || ''),
+                stream: String(st.stream || ''),
+                marks: (st.marks && typeof st.marks === 'object' ? st.marks : {}) as any,
+              },
+            },
+          };
+        });
+        if (JSON.stringify(prev.classes) === JSON.stringify(nextClasses)) return prev;
+        const next = { ...prev, classes: nextClasses };
+        schoolRef.current = next;
+        saveSchool(next);
+        return next;
+      });
+    });
+
     return () => {
       unsubReleases();
       unsubExams();
+      unsubStudents();
     };
   }, [activeRole, activeSchoolId, activeStaffClass, toast]);
 
@@ -532,6 +594,8 @@ function KirwaApp() {
     setSection('dashboard');
     setSearchQuery('');
     setMobileMenuOpen(false);
+    setSubModalOpen(false);
+    autoPromptedExpiredRef.current = null;
     if (user) {
       void refreshMemberships(user, false);
     }
@@ -551,6 +615,8 @@ function KirwaApp() {
     setSection('dashboard');
     setSearchQuery('');
     setMobileMenuOpen(false);
+    setSubModalOpen(false);
+    autoPromptedExpiredRef.current = null;
     await signOutFromFirebase();
     toast('Signed out cleanly.', 'info');
   }, [toast]);
@@ -616,6 +682,50 @@ function KirwaApp() {
   }, {});
 
   const renderContent = () => {
+    if (
+      subscriptionStatus?.status === 'expired' &&
+      section !== 'dashboard' &&
+      section !== 'backup'
+    ) {
+      const isManager = canManageSchool(session.role);
+      return (
+        <div className="mx-auto max-w-xl rounded-2xl border border-rose-200 bg-white p-8 text-center shadow-sm">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
+            <Lock className="h-6 w-6" />
+          </div>
+          <h2 className="mt-4 font-display text-xl font-semibold text-[#0B1D2E]">
+            School Subscription Has Ended
+          </h2>
+          <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+            Your 1-month free trial or active school days have ended. School account activities are
+            temporarily paused until the license is renewed (30 days = KSh 25 per learner).
+          </p>
+          <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
+            {isManager ? (
+              <button
+                type="button"
+                onClick={() => setSubModalOpen(true)}
+                className="w-full sm:w-auto rounded-xl bg-[#0B6B7C] px-6 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-[#084D59]"
+              >
+                Answer Questions &amp; Pay to Unlock
+              </button>
+            ) : (
+              <p className="text-xs font-medium text-rose-700">
+                Please notify your Head of School / Principal to complete renewal.
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => setSection('dashboard')}
+              className="w-full sm:w-auto rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+            >
+              Back to Dashboard
+            </button>
+          </div>
+        </div>
+      );
+    }
+
     switch (section) {
       case 'dashboard':
         return (
@@ -624,6 +734,7 @@ function KirwaApp() {
             session={session}
             searchQuery={searchQuery}
             onNavigate={setSection}
+            onOpenSubscription={() => setSubModalOpen(true)}
           />
         );
       case 'intelligence':
@@ -714,6 +825,7 @@ function KirwaApp() {
             session={session}
             searchQuery={searchQuery}
             onNavigate={setSection}
+            onOpenSubscription={() => setSubModalOpen(true)}
           />
         );
     }
@@ -889,6 +1001,17 @@ function KirwaApp() {
           </div>
         </main>
       </div>
+      <SchoolSubscriptionModal
+        isOpen={subModalOpen}
+        onClose={() => setSubModalOpen(false)}
+        school={school}
+        session={session}
+        onSubscriptionUpdated={(updated) => {
+          handleUpdateSchool(updated);
+          toast('School subscription activated! All activities are now unlocked.', 'success');
+        }}
+        initialReason={subscriptionStatus?.status === 'expired' ? 'expired' : 'renew'}
+      />
       <OfflineIndicator />
     </div>
   );

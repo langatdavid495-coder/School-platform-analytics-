@@ -49,5 +49,31 @@
     "createdAt": "2026-12-30T14:38:59.258Z",
     "updatedAt": "2026-12-30T14:38:59.258Z",
     "receipt": "KIRWA-EX-A048EEA22A3C"
+  },
+  {
+    "checkoutRequestId": "KIRWA-EX-FA8CB66C8CCD",
+    "provider": "paystack",
+    "phone": "+254710000000",
+    "amount": 250,
+    "status": "paid",
+    "resultDesc": "KSh 250 payment confirmed via Paystack!",
+    "schoolCode": "TEST01",
+    "userEmail": "teacher@school.ke",
+    "createdAt": "2026-12-31T20:13:07.339Z",
+    "updatedAt": "2026-12-31T20:13:07.339Z",
+    "receipt": "KIRWA-EX-FA8CB66C8CCD"
+  },
+  {
+    "checkoutRequestId": "KIRWA-EX-E9CC5F605996",
+    "provider": "paystack",
+    "phone": "+254710000000",
+    "amount": 100000,
+    "status": "paid",
+    "resultDesc": "KSh 100,000 payment confirmed via Paystack!",
+    "schoolCode": "TEST01",
+    "userEmail": "teacher@school.ke",
+    "createdAt": "2026-12-31T20:13:17.137Z",
+    "updatedAt": "2026-12-31T20:13:17.137Z",
+    "receipt": "KIRWA-EX-E9CC5F605996"
   }
 ]

@@ -367,6 +367,26 @@ export interface SchoolProfile {
   logo: string;
 }
 
+export interface SchoolSubscriptionPayment {
+  reference: string;
+  receipt?: string;
+  amount: number;
+  days: number;
+  learnerCount: number;
+  paidAt: string;
+  payerPhone?: string;
+  payerEmail?: string;
+  channel?: string;
+}
+
+export interface SchoolSubscription {
+  status: 'trial' | 'active' | 'expired';
+  trialEndsAt: string;
+  subscriptionEndsAt?: string;
+  lastPayment?: SchoolSubscriptionPayment;
+  history?: Array<SchoolSubscriptionPayment & { expiresAt: string }>;
+}
+
 export interface SchoolData {
   code: string;
   name: string;
@@ -383,6 +403,7 @@ export interface SchoolData {
   classes: Record<string, ClassStream>;
   exams: ExamCycle[];
   locked: boolean;
+  subscription?: SchoolSubscription;
   fees: {
     structures: FeeStructure[];
     payments: FeePayment[];

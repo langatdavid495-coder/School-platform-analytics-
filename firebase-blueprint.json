@@ -64,6 +64,7 @@
         "hoePhone": { "type": "string", "maxLength": 40 },
         "profile": { "type": "object" },
         "locked": { "type": "boolean" },
+        "subscription": { "type": "object" },
         "gradingScale": { "type": "object" },
         "mpesaEndpoint": { "type": "string", "maxLength": 240 },
         "createdAt": { "type": "string", "format": "date-time" },

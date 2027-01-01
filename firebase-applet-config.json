@@ -1,12 +1,12 @@
 {
-  "projectId": "cobalt-elysium-c3x0l",
-  "appId": "1:444349219413:web:f406c103d7fa0c56320adc",
-  "apiKey": "AIzaSyBJTcSBqJFbYEmVBzf-xNsgKZ7MG-fVFIc",
-  "authDomain": "cobalt-elysium-c3x0l.firebaseapp.com",
-  "firestoreDatabaseId": "kirwa-analytics",
-  "storageBucket": "cobalt-elysium-c3x0l.firebasestorage.app",
-  "messagingSenderId": "444349219413",
-  "measurementId": "",
-  "oAuthClientId": "444349219413-uqhhi5cleh9h3baqseajedhveuotpju7.apps.googleusercontent.com",
+  "projectId": "kirwa-analytics-cf41a",
+  "appId": "1:781845511934:web:868b94c6d5cdbc3edc2faf",
+  "apiKey": "AIzaSyCF86JYcx1luUCNvwanaepwWCLOQ4t10XA",
+  "authDomain": "kirwa-analytics-cf41a.firebaseapp.com",
+  "firestoreDatabaseId": "(default)",
+  "storageBucket": "kirwa-analytics-cf41a.firebasestorage.app",
+  "messagingSenderId": "781845511934",
+  "measurementId": "G-7V9NZR32WV",
+  "oAuthClientId": "",
   "recaptchaSiteKey": ""
 }

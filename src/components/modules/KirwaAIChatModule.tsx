@@ -26,6 +26,7 @@ import {
   X,
 } from 'lucide-react';
 import { computeCohortRows, getClassTeacherName, systemLabel } from '../../lib/grading';
+import { generateLocalKirwaReply } from '../../lib/localKirwaAI';
 import { getAccessibleClasses, getAccessibleStudents } from '../../lib/storage';
 import { ROLE_LABELS, SchoolData, SessionIdentity } from '../../types/kirwa';
 
@@ -537,7 +538,7 @@ function renderInline(text: string): React.ReactNode[] {
       tokens.push(
         <code
           key={keyIdx++}
-          className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[12px] text-[#0B6B7C]"
+          className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[12px] text-[#1E3A8A]"
         >
           {raw.slice(1, -1)}
         </code>,
@@ -591,7 +592,7 @@ function MarkdownMessage({ content }: { content: string }) {
       }
       i += 1;
       blocks.push(
-        <div key={blockKey++} className="my-2 overflow-hidden rounded-lg border border-slate-200 bg-[#0B1D2E]">
+        <div key={blockKey++} className="my-2 overflow-hidden rounded-lg border border-slate-200 bg-[#111827]">
           {lang && (
             <div className="border-b border-white/10 px-2.5 py-1 text-[10px] font-medium uppercase tracking-wider text-slate-400">
               {lang}
@@ -743,7 +744,8 @@ export function KirwaAIChatModule({ school, session }: KirwaAIChatModuleProps) {
   const [attachedFile, setAttachedFile] = useState<{ name: string; content: string } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
-  const [lastEngineUsed, setLastEngineUsed] = useState<{ engine: 'gemini'; model: string } | null>(null);
+  const [lastEngineUsed, setLastEngineUsed] = useState<{ engine: 'gemini' | 'local'; model: string } | null>(null);
+  const [serverAvailable, setServerAvailable] = useState<boolean | null>(null);
   const [aiStatus, setAiStatus] = useState<{
     geminiConfigured: boolean;
     defaultEngine: 'gemini';
@@ -758,11 +760,23 @@ export function KirwaAIChatModule({ school, session }: KirwaAIChatModuleProps) {
   useEffect(() => {
     let active = true;
     fetch('/api/kirwa-ai/status')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (active && data) setAiStatus(data);
+      .then(async (res) => {
+        const contentType = res.headers.get('content-type') || '';
+        if (!res.ok || !contentType.includes('application/json')) return null;
+        return res.json();
       })
-      .catch(() => undefined);
+      .then((data) => {
+        if (!active) return;
+        if (data && typeof data.geminiConfigured === 'boolean') {
+          setAiStatus(data);
+          setServerAvailable(true);
+        } else {
+          setServerAvailable(false);
+        }
+      })
+      .catch(() => {
+        if (active) setServerAvailable(false);
+      });
     return () => {
       active = false;
     };
@@ -929,6 +943,32 @@ export function KirwaAIChatModule({ school, session }: KirwaAIChatModuleProps) {
         );
       };
 
+      const replyLocally = () => {
+        const attachmentMatch = lastUserText.match(/\[Attached file:\s*([^\]]+)\]/);
+        const cleanedPrompt = lastUserText.replace(/\n\n\[Attached file:[\s\S]*$/, '').trim();
+        const localText = generateLocalKirwaReply({
+          prompt: cleanedPrompt || lastUserText,
+          school,
+          session,
+          attachmentName: attachmentMatch?.[1]?.trim(),
+        });
+        setLastEngineUsed({ engine: 'local', model: 'built-in-school-analytics' });
+        updateAssistant((m) => ({ ...m, text: localText, error: undefined }));
+      };
+
+      // Static hosts (e.g. GitHub Pages) have no /api server — answer immediately without triggering 405
+      if (serverAvailable === false || (aiStatus && !aiStatus.geminiConfigured)) {
+        try {
+          replyLocally();
+        } finally {
+          if (abortRef.current === controller) {
+            abortRef.current = null;
+            setStreaming(false);
+          }
+        }
+        return;
+      }
+
       try {
         const response = await fetch('/api/kirwa-ai/chat', {
           method: 'POST',
@@ -942,23 +982,21 @@ export function KirwaAIChatModule({ school, session }: KirwaAIChatModuleProps) {
           signal: controller.signal,
         });
 
-        if (!response.ok) {
-          let errMsg = `Request failed (${response.status}). Please try again.`;
-          try {
-            const payload = (await response.json()) as { error?: string };
-            if (payload?.error) errMsg = payload.error;
-          } catch {
-            // keep default
-          }
-          updateAssistant((m) => ({ ...m, error: errMsg }));
+        const contentType = response.headers.get('content-type') || '';
+        const staticHostError =
+          response.status === 404 ||
+          response.status === 405 ||
+          response.status === 501 ||
+          contentType.includes('text/html');
+
+        if (staticHostError) {
+          setServerAvailable(false);
+          replyLocally();
           return;
         }
 
-        if (!response.body) {
-          updateAssistant((m) => ({
-            ...m,
-            error: 'Streaming response was unavailable. Please try again.',
-          }));
+        if (!response.ok || !response.body) {
+          replyLocally();
           return;
         }
 
@@ -993,6 +1031,10 @@ export function KirwaAIChatModule({ school, session }: KirwaAIChatModuleProps) {
                   continue;
                 }
                 if (parsed.error) {
+                  if (!receivedAny) {
+                    replyLocally();
+                    return;
+                  }
                   updateAssistant((m) => ({ ...m, error: parsed.error }));
                   return;
                 }
@@ -1008,20 +1050,12 @@ export function KirwaAIChatModule({ school, session }: KirwaAIChatModuleProps) {
         }
 
         if (!receivedAny) {
-          updateAssistant((m) => ({
-            ...m,
-            error: m.error || 'Kirwa AI returned an empty response. Please try again.',
-          }));
+          replyLocally();
         }
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
-        updateAssistant((m) => ({
-          ...m,
-          error:
-            err instanceof Error
-              ? err.message
-              : 'Could not reach Kirwa AI. Check your connection and try again.',
-        }));
+        setServerAvailable(false);
+        replyLocally();
       } finally {
         if (abortRef.current === controller) {
           abortRef.current = null;
@@ -1032,12 +1066,11 @@ export function KirwaAIChatModule({ school, session }: KirwaAIChatModuleProps) {
     [
       accessibleClasses.length,
       accessibleStudents.length,
-      school.code,
-      school.profile.name,
-      school.profile.term,
+      aiStatus,
+      school,
       schoolContext,
-      session.name,
-      session.role,
+      serverAvailable,
+      session,
     ],
   );
 
@@ -1231,7 +1264,7 @@ export function KirwaAIChatModule({ school, session }: KirwaAIChatModuleProps) {
       {/* Saved Chats Slide-Over Drawer */}
       {historyOpen && (
         <div
-          className="absolute inset-0 z-30 bg-[#0B1D2E]/30 backdrop-blur-[1px]"
+          className="absolute inset-0 z-30 bg-[#111827]/30 backdrop-blur-[1px]"
           onClick={() => setHistoryOpen(false)}
         />
       )}
@@ -1402,13 +1435,16 @@ export function KirwaAIChatModule({ school, session }: KirwaAIChatModuleProps) {
                   <div className="mt-3 border-t border-slate-100 pt-2.5">
                     <p className="text-[11px] font-semibold text-[#111B21]">AI Engine</p>
                     <p className="mt-0.5 text-[10.5px] text-slate-500">
-                      {aiStatus?.geminiConfigured !== false
-                        ? `Gemini connected (${aiStatus?.geminiModel || 'gemini-3.5-flash-lite'}).`
-                        : 'Add GEMINI_API_KEY in Settings > Secrets to enable Kirwa AI.'}
+                      {serverAvailable && aiStatus?.geminiConfigured
+                        ? `Gemini connected (${aiStatus.geminiModel || 'gemini-3.5-flash-lite'}) with offline fallback.`
+                        : 'Built-in School Analytics active (reads live Firestore data directly, works offline).'}
                     </p>
                     {lastEngineUsed && (
                       <p className="mt-1.5 text-[10px] text-slate-400">
-                        Last reply: Gemini ({lastEngineUsed.model})
+                        Last reply:{' '}
+                        {lastEngineUsed.engine === 'local'
+                          ? 'Built-in School Analytics'
+                          : `Gemini (${lastEngineUsed.model})`}
                       </p>
                     )}
                   </div>

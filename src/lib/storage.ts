@@ -123,23 +123,76 @@ export function normalizeSchool(raw: Partial<SchoolData>, codeHint?: string): Sc
   return normalized;
 }
 
-export function countSchoolLearners(school: SchoolData): number {
-  let count = 0;
-  if (!school.classes) return 0;
-  Object.values(school.classes).forEach((c) => {
-    if (c?.students) {
-      count += Object.keys(c.students).length;
+export function getSchoolLearnerBreakdown(school: SchoolData): {
+  total: number;
+  classes: Array<{ name: string; count: number }>;
+} {
+  if (!school.classes) return { total: 0, classes: [] };
+  const seenIds = new Set<string>();
+  const classes: Array<{ name: string; count: number }> = [];
+
+  for (const [className, stream] of Object.entries(school.classes).sort(([a], [b]) =>
+    a.localeCompare(b, undefined, { numeric: true }),
+  )) {
+    const entries = Object.entries(stream?.students || {});
+    let classCount = 0;
+    for (const [key, student] of entries) {
+      if (!student) continue;
+      const normalizedId = String(student.adm || key || '').trim().toUpperCase();
+      if (!normalizedId) continue;
+      if (!seenIds.has(normalizedId)) {
+        seenIds.add(normalizedId);
+        classCount += 1;
+      }
     }
-  });
-  return count;
+    if (classCount > 0) {
+      classes.push({ name: className, count: classCount });
+    }
+  }
+
+  return { total: seenIds.size, classes };
+}
+
+export function countSchoolLearners(school: SchoolData): number {
+  return getSchoolLearnerBreakdown(school).total;
+}
+
+export function calculateSubscriptionBreakdown(learnerCount: number, days: number): {
+  learners: number;
+  days: number;
+  ratePer30Days: number;
+  dailyRatePerLearner: number;
+  perLearnerForPeriod: number;
+  rawTotal: number;
+  roundedTotal: number;
+  capped: boolean;
+  payableKes: number;
+} {
+  const learners = Math.max(0, Math.round(Number(learnerCount) || 0));
+  const validDays = Math.min(730, Math.max(1, Math.round(Number(days) || 1)));
+  const ratePer30Days = 25;
+  const dailyRatePerLearner = ratePer30Days / 30;
+  const perLearnerForPeriod = (validDays / 30) * ratePer30Days;
+  const rawTotal = learners * perLearnerForPeriod;
+  const roundedTotal = Math.round(rawTotal);
+  const capped = roundedTotal > 100000;
+  const payableKes = learners <= 0 ? 0 : Math.min(100000, Math.max(1, roundedTotal));
+
+  return {
+    learners,
+    days: validDays,
+    ratePer30Days,
+    dailyRatePerLearner,
+    perLearnerForPeriod,
+    rawTotal,
+    roundedTotal,
+    capped,
+    payableKes,
+  };
 }
 
 export function calculateSubscriptionFee(learnerCount: number, days: number): number {
-  const learners = Math.max(1, Math.round(Number(learnerCount) || 1));
-  const validDays = Math.max(1, Math.round(Number(days) || 1));
-  // Constant ratio: 30 days = KSh 25 per learner
-  const fee = Math.round(learners * (validDays / 30) * 25);
-  return Math.min(100000, Math.max(1, fee));
+  return calculateSubscriptionBreakdown(learnerCount, days).payableKes;
 }
 
 export function getSchoolSubscriptionStatus(school: SchoolData): {

@@ -10,6 +10,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
+import { generateLocalExamPaper } from '../../lib/localExamGenerator';
 import { getAccessibleClasses } from '../../lib/storage';
 import { ROLE_LABELS, SchoolData, SessionIdentity, TERMS } from '../../types/kirwa';
 import { Button, Field, PageHeader, Panel, inputCls, selectCls, useUI } from '../UI';
@@ -105,7 +106,7 @@ interface GeneratedExam {
   totalMarks: number;
   instructions: string[];
   sections: ExamSection[];
-  engineUsed: 'gemini';
+  engineUsed: 'gemini' | 'local';
   modelUsed: string;
 }
 
@@ -175,7 +176,7 @@ function ExamGraphSVG({ graph }: { graph: ExamGraph }) {
   const xTicks = Array.from({ length: 6 }, (_, i) => xMin + ((xMax - xMin) * i) / 5);
   const yTicks = Array.from({ length: 6 }, (_, i) => yMin + ((yMax - yMin) * i) / 5);
   const fmt = (n: number) => (Math.abs(n) >= 100 ? Math.round(n).toString() : Number(n.toFixed(1)).toString());
-  const palette = ['#0B6B7C', '#1D4ED8', '#B45309', '#0F6B46'];
+  const palette = ['#1E3A8A', '#1D4ED8', '#B45309', '#0F6B46'];
 
   const isBar = graph.kind === 'bar';
 
@@ -188,7 +189,7 @@ function ExamGraphSVG({ graph }: { graph: ExamGraph }) {
         aria-label={graph.title || 'Examination graph'}
       >
         {/* Title */}
-        <text x={W / 2} y="16" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#0B1D2E">
+        <text x={W / 2} y="16" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#111827">
           {graph.title}
         </text>
 
@@ -334,9 +335,9 @@ function ExamDiagramSVG({ diagram }: { diagram: ExamDiagram }) {
           <text x="50" y="42" fontSize="11" fontWeight="700">{L(0, 'A')}</text>
           <text x="48" y="164" fontSize="11" fontWeight="700">{L(1, 'B')}</text>
           <text x="252" y="162" fontSize="11" fontWeight="700">{L(2, 'C')}</text>
-          <text x="32" y="104" fontSize="10" fill="#0B6B7C" fontWeight="600">{L(3, 'h')}</text>
-          <text x="150" y="172" textAnchor="middle" fontSize="10" fill="#0B6B7C" fontWeight="600">{L(4, 'b')}</text>
-          <text x="172" y="92" fontSize="10" fill="#0B6B7C" fontWeight="600">{L(5, 'c')}</text>
+          <text x="32" y="104" fontSize="10" fill="#1E3A8A" fontWeight="600">{L(3, 'h')}</text>
+          <text x="150" y="172" textAnchor="middle" fontSize="10" fill="#1E3A8A" fontWeight="600">{L(4, 'b')}</text>
+          <text x="172" y="92" fontSize="10" fill="#1E3A8A" fontWeight="600">{L(5, 'c')}</text>
         </g>
       );
       break;
@@ -346,10 +347,10 @@ function ExamDiagramSVG({ diagram }: { diagram: ExamDiagram }) {
         <g>
           <circle cx="160" cy="100" r="64" fill="#F8FAFC" stroke="#0F172A" strokeWidth="2" />
           <circle cx="160" cy="100" r="2.8" fill="#0F172A" />
-          <line x1="160" y1="100" x2="224" y2="100" stroke="#0B6B7C" strokeWidth="1.8" />
+          <line x1="160" y1="100" x2="224" y2="100" stroke="#1E3A8A" strokeWidth="1.8" />
           <line x1="106" y1="68" x2="214" y2="68" stroke="#334155" strokeWidth="1.5" strokeDasharray="4 3" />
           <text x="154" y="114" fontSize="10.5" fontWeight="700">{L(0, 'O')}</text>
-          <text x="190" y="94" fontSize="10" fill="#0B6B7C" fontWeight="600">{L(1, 'r')}</text>
+          <text x="190" y="94" fontSize="10" fill="#1E3A8A" fontWeight="600">{L(1, 'r')}</text>
           <text x="160" y="61" textAnchor="middle" fontSize="10" fill="#334155">{L(2, 'Chord AB')}</text>
         </g>
       );
@@ -359,8 +360,8 @@ function ExamDiagramSVG({ diagram }: { diagram: ExamDiagram }) {
       body = (
         <g>
           <rect x="65" y="55" width="190" height="90" fill="#F8FAFC" stroke="#0F172A" strokeWidth="2" />
-          <text x="160" y="45" textAnchor="middle" fontSize="10.5" fontWeight="600" fill="#0B6B7C">{L(0, 'Length')}</text>
-          <text x="266" y="104" fontSize="10.5" fontWeight="600" fill="#0B6B7C">{L(1, 'Width')}</text>
+          <text x="160" y="45" textAnchor="middle" fontSize="10.5" fontWeight="600" fill="#1E3A8A">{L(0, 'Length')}</text>
+          <text x="266" y="104" fontSize="10.5" fontWeight="600" fill="#1E3A8A">{L(1, 'Width')}</text>
           <line x1="65" y1="145" x2="255" y2="55" stroke="#64748B" strokeWidth="1" strokeDasharray="4 3" />
           <text x="160" y="164" textAnchor="middle" fontSize="9.5" fill="#475569">{L(2, 'Not drawn to scale')}</text>
         </g>
@@ -379,11 +380,11 @@ function ExamDiagramSVG({ diagram }: { diagram: ExamDiagram }) {
           <rect x="125" y="140" width="60" height="20" fill="#FFFFFF" />
           {/* Ammeter */}
           <circle cx="55" cy="97" r="14" fill="#FFFFFF" />
-          <text x="55" y="101" textAnchor="middle" fontSize="11" fontWeight="700" stroke="none" fill="#0B6B7C">A</text>
+          <text x="55" y="101" textAnchor="middle" fontSize="11" fontWeight="700" stroke="none" fill="#1E3A8A">A</text>
           {/* Switch */}
           <circle cx="265" cy="85" r="3" fill="#0F172A" />
           <circle cx="265" cy="110" r="3" fill="#0F172A" />
-          <line x1="265" y1="85" x2="278" y2="108" stroke="#0B6B7C" />
+          <line x1="265" y1="85" x2="278" y2="108" stroke="#1E3A8A" />
           <g stroke="none" fill="#0F172A" fontSize="10" fontWeight="600">
             <text x="155" y="25" textAnchor="middle">{L(0, 'Battery / Cell')}</text>
             <text x="155" y="176" textAnchor="middle">{L(1, 'Resistor R')}</text>
@@ -427,7 +428,7 @@ function ExamDiagramSVG({ diagram }: { diagram: ExamDiagram }) {
           <path
             d="M35 100 Q 67 35, 100 100 T 165 100 T 230 100 T 295 100"
             fill="none"
-            stroke="#0B6B7C"
+            stroke="#1E3A8A"
             strokeWidth="2.4"
           />
           <line x1="67" y1="67" x2="67" y2="100" stroke="#DC2626" strokeWidth="1.4" />
@@ -446,11 +447,11 @@ function ExamDiagramSVG({ diagram }: { diagram: ExamDiagram }) {
       body = (
         <g>
           <line x1="25" y1="100" x2="295" y2="100" stroke="#334155" strokeWidth="1.2" />
-          <ellipse cx="160" cy="100" rx="8" ry="58" fill="#E0F2FE" stroke="#0B6B7C" strokeWidth="1.6" />
+          <ellipse cx="160" cy="100" rx="8" ry="58" fill="#E0F2FE" stroke="#1E3A8A" strokeWidth="1.6" />
           <line x1="85" y1="100" x2="85" y2="62" stroke="#0F172A" strokeWidth="2.2" />
           <line x1="85" y1="62" x2="160" y2="62" stroke="#DC2626" strokeWidth="1.3" />
           <line x1="160" y1="62" x2="265" y2="128" stroke="#DC2626" strokeWidth="1.3" />
-          <line x1="85" y1="62" x2="265" y2="132" stroke="#0B6B7C" strokeWidth="1.2" strokeDasharray="3 2" />
+          <line x1="85" y1="62" x2="265" y2="132" stroke="#1E3A8A" strokeWidth="1.2" strokeDasharray="3 2" />
           <circle cx="118" cy="100" r="2.5" fill="#0F172A" />
           <circle cx="202" cy="100" r="2.5" fill="#0F172A" />
           <g fontSize="9.5" fontWeight="600" fill="#0F172A">
@@ -470,7 +471,7 @@ function ExamDiagramSVG({ diagram }: { diagram: ExamDiagram }) {
           <circle cx="145" cy="96" r="22" fill="#D1FAE5" stroke="#0F172A" strokeWidth="1.5" />
           <ellipse cx="212" cy="84" rx="14" ry="7" fill="#FEF3C7" stroke="#B45309" strokeWidth="1.3" />
           <ellipse cx="110" cy="128" rx="12" ry="6" fill="#FEF3C7" stroke="#B45309" strokeWidth="1.3" />
-          <circle cx="196" cy="122" r="14" fill="#E0F2FE" stroke="#0B6B7C" strokeWidth="1.2" />
+          <circle cx="196" cy="122" r="14" fill="#E0F2FE" stroke="#1E3A8A" strokeWidth="1.2" />
           <g fontSize="9.5" fontWeight="600" fill="#0F172A">
             <text x="145" y="99" textAnchor="middle">{L(0, 'Nucleus')}</text>
             <text x="212" y="68" textAnchor="middle">{L(1, 'Mitochondrion')}</text>
@@ -495,9 +496,9 @@ function ExamDiagramSVG({ diagram }: { diagram: ExamDiagram }) {
               </g>
             );
           })}
-          <circle cx={50 + 2 * 27.5} cy="100" r="4.5" fill="#0B6B7C" />
+          <circle cx={50 + 2 * 27.5} cy="100" r="4.5" fill="#1E3A8A" />
           <circle cx={50 + 6 * 27.5} cy="100" r="4.5" fill="#DC2626" />
-          <text x="160" y="72" textAnchor="middle" fontSize="10" fontWeight="600" fill="#0B6B7C">
+          <text x="160" y="72" textAnchor="middle" fontSize="10" fontWeight="600" fill="#1E3A8A">
             {L(0, 'Marked points on number line')}
           </text>
         </g>
@@ -507,8 +508,8 @@ function ExamDiagramSVG({ diagram }: { diagram: ExamDiagram }) {
     default:
       body = (
         <g>
-          <rect x="45" y="68" width="230" height="36" fill="#E7F4F6" stroke="#0B6B7C" strokeWidth="1.8" />
-          <line x1="135" y1="68" x2="135" y2="104" stroke="#0B6B7C" strokeWidth="1.6" />
+          <rect x="45" y="68" width="230" height="36" fill="#E7F4F6" stroke="#1E3A8A" strokeWidth="1.8" />
+          <line x1="135" y1="68" x2="135" y2="104" stroke="#1E3A8A" strokeWidth="1.6" />
           <text x="90" y="90" textAnchor="middle" fontSize="10.5" fontWeight="600">{L(0, 'Part A')}</text>
           <text x="195" y="90" textAnchor="middle" fontSize="10.5" fontWeight="600">{L(1, 'Part B')}</text>
           <text x="160" y="130" textAnchor="middle" fontSize="10" fill="#334155">{L(2, 'Total = 100%')}</text>
@@ -519,7 +520,7 @@ function ExamDiagramSVG({ diagram }: { diagram: ExamDiagram }) {
   return (
     <figure className="my-3 inline-block max-w-full rounded-xl border border-slate-300 bg-white p-2.5 print-avoid-break">
       <svg viewBox="0 0 320 190" className="h-auto w-full max-w-[340px]" role="img" aria-label={diagram.title}>
-        <text x="160" y="18" textAnchor="middle" fontSize="11" fontWeight="700" fill="#0B1D2E">
+        <text x="160" y="18" textAnchor="middle" fontSize="11" fontWeight="700" fill="#111827">
           {diagram.title}
         </text>
         {body}
@@ -538,6 +539,7 @@ export function ExamSetterModule({ school, session }: ExamSetterModuleProps) {
   const paperRef = useRef<HTMLDivElement | null>(null);
   const allowedClasses = useMemo(() => getAccessibleClasses(school, session), [school, session]);
   const [aiStatus, setAiStatus] = useState<{ geminiConfigured: boolean; geminiModel: string } | null>(null);
+  const [serverAvailable, setServerAvailable] = useState<boolean | null>(null);
 
   const [subject, setSubject] = useState(session.staffSubject || 'Mathematics');
   const [className, setClassName] = useState(session.staffClass || allowedClasses[0] || 'Grade 10');
@@ -608,14 +610,39 @@ export function ExamSetterModule({ school, session }: ExamSetterModuleProps) {
   };
 
   useEffect(() => {
+    let active = true;
     fetch('/api/kirwa-ai/status')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => d && setAiStatus({ geminiConfigured: Boolean(d.geminiConfigured), geminiModel: d.geminiModel || 'gemini-3.5-flash-lite' }))
-      .catch(() => undefined);
+      .then(async (r) => {
+        const ct = r.headers.get('content-type') || '';
+        if (!r.ok || !ct.includes('application/json')) return null;
+        return r.json();
+      })
+      .then((d) => {
+        if (!active) return;
+        if (d && typeof d.geminiConfigured === 'boolean') {
+          setAiStatus({
+            geminiConfigured: Boolean(d.geminiConfigured),
+            geminiModel: d.geminiModel || 'gemini-3.5-flash-lite',
+          });
+          setServerAvailable(true);
+        } else {
+          setServerAvailable(false);
+        }
+      })
+      .catch(() => {
+        if (active) setServerAvailable(false);
+      });
     fetch('/api/paystack/status')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => d && setPaystackInfo(d))
+      .then(async (r) => {
+        const ct = r.headers.get('content-type') || '';
+        if (!r.ok || !ct.includes('application/json')) return null;
+        return r.json();
+      })
+      .then((d) => active && d && setPaystackInfo(d))
       .catch(() => undefined);
+    return () => {
+      active = false;
+    };
   }, []);
 
   const checkPaymentStatus = async (checkoutId: string, silent = false) => {
@@ -752,14 +779,60 @@ export function ExamSetterModule({ school, session }: ExamSetterModuleProps) {
     );
   }
 
+  const useLocalBuilder = serverAvailable === false || (aiStatus !== null && !aiStatus.geminiConfigured);
+
+  const generateWithLocalBuilder = () => {
+    const localPaper = generateLocalExamPaper({
+      subject,
+      className,
+      curriculum,
+      assessmentName,
+      term,
+      duration,
+      topics,
+      totalMarks,
+      format,
+      totalQuestionsCount,
+      mcqRange,
+      structRange,
+      description,
+      includeDiagrams,
+      includeTables,
+      includeGraphs,
+    });
+    const generated: GeneratedExam = {
+      id: `exlocal_${Date.now().toString(36)}`,
+      createdAt: new Date().toISOString(),
+      ...localPaper,
+      engineUsed: 'local',
+    };
+    const nextList = [generated, ...savedExams].slice(0, 20);
+    setSavedExams(nextList);
+    saveExams(school.code, nextList);
+    setActiveExam(generated);
+    setViewMode('paper');
+    toast('Exam generated using built-in Kirwa Exam Builder.', 'success');
+  };
+
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!topics.trim() || !assessmentName.trim() || !subject.trim()) {
       toast('Enter subject, assessment name, and areas to be tested.', 'error');
       return;
     }
+
+    if (useLocalBuilder) {
+      setGenerating(true);
+      try {
+        generateWithLocalBuilder();
+      } finally {
+        setGenerating(false);
+      }
+      return;
+    }
+
     if (!paymentState || paymentState.status !== 'paid') {
-      toast('Please pay KSh 2 via Paystack first to unlock exam generation.', 'error');
+      toast(`Please pay KSh ${examFee.toLocaleString('en-KE')} via Paystack first to unlock exam generation.`, 'error');
       return;
     }
     setGenerating(true);
@@ -788,6 +861,12 @@ export function ExamSetterModule({ school, session }: ExamSetterModuleProps) {
           includeGraphs,
         }),
       });
+      const ct = res.headers.get('content-type') || '';
+      if (res.status === 404 || res.status === 405 || res.status === 501 || ct.includes('text/html')) {
+        setServerAvailable(false);
+        generateWithLocalBuilder();
+        return;
+      }
       const payload = (await res.json()) as {
         exam?: Partial<GeneratedExam>;
         engineUsed?: 'gemini';
@@ -799,7 +878,8 @@ export function ExamSetterModule({ school, session }: ExamSetterModuleProps) {
         throw new Error(payload.error || `Pay KSh ${examFee.toLocaleString('en-KE')} via Paystack first to generate this exam paper.`);
       }
       if (!res.ok || !payload.exam) {
-        throw new Error(payload.error || 'Could not generate examination.');
+        generateWithLocalBuilder();
+        return;
       }
 
       const generated: GeneratedExam = {
@@ -827,8 +907,9 @@ export function ExamSetterModule({ school, session }: ExamSetterModuleProps) {
       setViewMode('paper');
       persistPayment(null);
       toast(`Exam generated! (KSh ${examFee.toLocaleString('en-KE')} Paystack credit used)`, 'success');
-    } catch (err) {
-      toast(err instanceof Error ? err.message : 'Exam generation failed.', 'error');
+    } catch {
+      setServerAvailable(false);
+      generateWithLocalBuilder();
     } finally {
       setGenerating(false);
     }
@@ -893,9 +974,9 @@ ${node.innerHTML}
           <Panel
             title="Set Exam Blueprint"
             subtitle={
-              aiStatus?.geminiConfigured !== false
-                ? `Powered by Gemini (${aiStatus?.geminiModel || 'gemini-3.5-flash-lite'})`
-                : 'Add GEMINI_API_KEY in Settings > Secrets to generate exams'
+              serverAvailable && aiStatus?.geminiConfigured
+                ? `Powered by Gemini (${aiStatus.geminiModel || 'gemini-3.5-flash-lite'})`
+                : 'Built-in Exam Builder — works offline & on GitHub Pages with printable PDF & marking scheme'
             }
           >
             <form onSubmit={(e) => void handleGenerate(e)} className="space-y-4">
@@ -1055,7 +1136,7 @@ ${node.innerHTML}
                     type="checkbox"
                     checked={includeDiagrams}
                     onChange={(e) => setIncludeDiagrams(e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300 text-[#0B6B7C]"
+                    className="h-4 w-4 rounded border-slate-300 text-[#1E3A8A]"
                   />
                   Include Drawings / Diagrams
                 </label>
@@ -1064,7 +1145,7 @@ ${node.innerHTML}
                     type="checkbox"
                     checked={includeTables}
                     onChange={(e) => setIncludeTables(e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300 text-[#0B6B7C]"
+                    className="h-4 w-4 rounded border-slate-300 text-[#1E3A8A]"
                   />
                   Include Data Tables
                 </label>
@@ -1073,139 +1154,150 @@ ${node.innerHTML}
                     type="checkbox"
                     checked={includeGraphs}
                     onChange={(e) => setIncludeGraphs(e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300 text-[#0B6B7C]"
+                    className="h-4 w-4 rounded border-slate-300 text-[#1E3A8A]"
                   />
                   Include Math/Physics/Chemistry Graphs
                 </label>
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="text-xs font-semibold text-[#0B1D2E]">
-                      Exam Setter Fee: <span className="text-emerald-700">KSh {examFee.toLocaleString('en-KE')}</span> per paper (Max: KSh 100,000)
-                    </p>
-                    <p className="text-[11px] text-slate-600">
-                      {paystackInfo?.configured
-                        ? paystackInfo.mode === 'live'
-                          ? 'Paystack Live Mode ready — your M-Pesa prompt will pop up on your phone immediately.'
-                          : 'Paystack Test Mode: use test phone 0710000000, or switch to your Live Key (sk_live_...) in Settings > Secrets for real phone prompts.'
-                        : 'Add PAYSTACK_SECRET_KEY in Settings > Secrets to activate payments.'}
-                    </p>
+              {useLocalBuilder ? (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5">
+                  <p className="text-xs font-semibold text-emerald-900">
+                    Built-in Exam Builder Ready (No Server Required)
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-emerald-800">
+                    Generates structured CBC/CBE &amp; 8-4-4 exam papers with diagrams, tables, graphs, and a full marking scheme directly in your browser.
+                  </p>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-semibold text-[#111827]">
+                        Exam Setter Fee: <span className="text-emerald-700">KSh {examFee.toLocaleString('en-KE')}</span> per paper (Max: KSh 100,000)
+                      </p>
+                      <p className="text-[11px] text-slate-600">
+                        {paystackInfo?.configured
+                          ? paystackInfo.mode === 'live'
+                            ? 'Paystack Live Mode ready — your M-Pesa prompt will pop up on your phone immediately.'
+                            : 'Paystack Test Mode: use test phone 0710000000, or switch to your Live Key (sk_live_...) in Settings > Secrets for real phone prompts.'
+                          : 'Add PAYSTACK_SECRET_KEY in Settings > Secrets to activate payments.'}
+                      </p>
+                    </div>
+                    {paymentState?.status === 'paid' && (
+                      <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                        Paid · Ready
+                      </span>
+                    )}
                   </div>
-                  {paymentState?.status === 'paid' && (
-                    <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
-                      Paid · Ready
-                    </span>
+
+                  {paymentState?.status !== 'paid' && (
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12 sm:items-end">
+                      <div className="sm:col-span-4">
+                        <Field label="M-Pesa Phone Number">
+                          <input
+                            className={`${inputCls} font-mono`}
+                            value={mpesaPhone}
+                            onChange={(e) => setMpesaPhone(e.target.value)}
+                            placeholder="0712345678"
+                          />
+                        </Field>
+                      </div>
+                      <div className="sm:col-span-3">
+                        <Field label="Fee (KSh, Max 100,000)">
+                          <input
+                            type="number"
+                            min={1}
+                            max={100000}
+                            className={`${inputCls} font-mono`}
+                            value={examFee}
+                            onChange={(e) => setExamFee(Math.max(1, Math.min(100000, Number(e.target.value) || 1)))}
+                          />
+                        </Field>
+                      </div>
+                      <div className="sm:col-span-5 flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          variant="success"
+                          disabled={paying}
+                          onClick={() => void handlePayExamFee('mpesa')}
+                        >
+                          {paying ? 'Sending…' : `Pay KSh ${examFee.toLocaleString('en-KE')} (M-Pesa)`}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={paying}
+                          onClick={() => void handlePayExamFee('checkout')}
+                        >
+                          Pay KSh {examFee.toLocaleString('en-KE')} (Link)
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
+                  {paymentState?.checkoutUrl && paymentState.status !== 'paid' && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <a
+                        href={paymentState.checkoutUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center rounded-xl border border-emerald-600 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-50"
+                      >
+                        Open Paystack Payment Page
+                      </a>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={checkingPayment}
+                        onClick={() => void checkPaymentStatus(paymentState.checkoutRequestId)}
+                      >
+                        {checkingPayment ? 'Checking…' : 'Verify Payment'}
+                      </Button>
+                    </div>
+                  )}
+
+                  {paymentState?.status === 'pending' && !paymentState.checkoutUrl && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={checkingPayment}
+                        onClick={() => void checkPaymentStatus(paymentState.checkoutRequestId)}
+                      >
+                        {checkingPayment ? 'Checking…' : 'Check Payment Status'}
+                      </Button>
+                    </div>
+                  )}
+
+                  {paymentState?.message && (
+                    <p
+                      className={`rounded-lg border px-2.5 py-1.5 text-[11px] ${
+                        paymentState.status === 'paid'
+                          ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                          : paymentState.status === 'failed'
+                            ? 'border-rose-200 bg-rose-50 text-rose-700'
+                            : 'border-slate-200 bg-white text-slate-700'
+                      }`}
+                    >
+                      {paymentState.message}
+                    </p>
                   )}
                 </div>
-
-                {paymentState?.status !== 'paid' && (
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12 sm:items-end">
-                    <div className="sm:col-span-4">
-                      <Field label="M-Pesa Phone Number">
-                        <input
-                          className={`${inputCls} font-mono`}
-                          value={mpesaPhone}
-                          onChange={(e) => setMpesaPhone(e.target.value)}
-                          placeholder="0712345678"
-                        />
-                      </Field>
-                    </div>
-                    <div className="sm:col-span-3">
-                      <Field label="Fee (KSh, Max 100,000)">
-                        <input
-                          type="number"
-                          min={1}
-                          max={100000}
-                          className={`${inputCls} font-mono`}
-                          value={examFee}
-                          onChange={(e) => setExamFee(Math.max(1, Math.min(100000, Number(e.target.value) || 1)))}
-                        />
-                      </Field>
-                    </div>
-                    <div className="sm:col-span-5 flex flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        variant="success"
-                        disabled={paying}
-                        onClick={() => void handlePayExamFee('mpesa')}
-                      >
-                        {paying ? 'Sending…' : `Pay KSh ${examFee.toLocaleString('en-KE')} (M-Pesa)`}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        disabled={paying}
-                        onClick={() => void handlePayExamFee('checkout')}
-                      >
-                        Pay KSh {examFee.toLocaleString('en-KE')} (Link)
-                      </Button>
-                    </div>
-                  </div>
-                )}
-
-                {paymentState?.checkoutUrl && paymentState.status !== 'paid' && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <a
-                      href={paymentState.checkoutUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center rounded-xl border border-emerald-600 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-50"
-                    >
-                      Open Paystack Payment Page
-                    </a>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled={checkingPayment}
-                      onClick={() => void checkPaymentStatus(paymentState.checkoutRequestId)}
-                    >
-                      {checkingPayment ? 'Checking…' : 'Verify Payment'}
-                    </Button>
-                  </div>
-                )}
-
-                {paymentState?.status === 'pending' && !paymentState.checkoutUrl && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled={checkingPayment}
-                      onClick={() => void checkPaymentStatus(paymentState.checkoutRequestId)}
-                    >
-                      {checkingPayment ? 'Checking…' : 'Check Payment Status'}
-                    </Button>
-                  </div>
-                )}
-
-                {paymentState?.message && (
-                  <p
-                    className={`rounded-lg border px-2.5 py-1.5 text-[11px] ${
-                      paymentState.status === 'paid'
-                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                        : paymentState.status === 'failed'
-                          ? 'border-rose-200 bg-rose-50 text-rose-700'
-                          : 'border-slate-200 bg-white text-slate-700'
-                    }`}
-                  >
-                    {paymentState.message}
-                  </p>
-                )}
-              </div>
+              )}
 
               <div className="pt-1">
                 <Button
                   type="submit"
-                  disabled={generating || paymentState?.status !== 'paid'}
+                  disabled={generating || (!useLocalBuilder && paymentState?.status !== 'paid')}
                   className="w-full sm:w-auto"
                 >
                   <Sparkles className="h-4 w-4" />
                   {generating
                     ? 'Generating exam paper…'
-                    : paymentState?.status === 'paid'
+                    : useLocalBuilder || paymentState?.status === 'paid'
                       ? 'Generate Printable Exam Paper'
                       : `Pay KSh ${examFee.toLocaleString('en-KE')} to Generate Exam`}
                 </Button>
@@ -1230,7 +1322,7 @@ ${node.innerHTML}
                       key={ex.id}
                       className={`flex items-start justify-between gap-2 rounded-xl border p-3 transition-colors ${
                         active
-                          ? 'border-[#0B6B7C] bg-[#F0F8FA]'
+                          ? 'border-[#1E3A8A] bg-[#F0F8FA]'
                           : 'border-slate-200 bg-white hover:bg-slate-50'
                       }`}
                     >
@@ -1242,12 +1334,15 @@ ${node.innerHTML}
                         }}
                         className="min-w-0 flex-1 text-left"
                       >
-                        <p className="truncate text-xs font-semibold text-[#0B1D2E]">{ex.title}</p>
+                        <p className="truncate text-xs font-semibold text-[#111827]">{ex.title}</p>
                         <p className="mt-0.5 text-[11px] text-slate-500">
                           {ex.subject} · {ex.className} · {ex.totalMarks} mks
                         </p>
                         <p className="mt-0.5 text-[10px] text-slate-400">
-                          {ex.term} · Gemini ({ex.modelUsed || 'gemini-3.5-flash-lite'})
+                          {ex.term} ·{' '}
+                          {ex.engineUsed === 'local'
+                            ? 'Built-in Exam Builder'
+                            : `Gemini (${ex.modelUsed || 'gemini-3.5-flash-lite'})`}
                         </p>
                       </button>
                       <button
@@ -1281,7 +1376,7 @@ ${node.innerHTML}
                 type="button"
                 onClick={() => setViewMode('paper')}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors ${
-                  viewMode === 'paper' ? 'bg-white text-[#0B1D2E] shadow-xs' : 'text-slate-600'
+                  viewMode === 'paper' ? 'bg-white text-[#111827] shadow-xs' : 'text-slate-600'
                 }`}
               >
                 <FileText className="h-3.5 w-3.5" />
@@ -1291,7 +1386,7 @@ ${node.innerHTML}
                 type="button"
                 onClick={() => setViewMode('scheme')}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors ${
-                  viewMode === 'scheme' ? 'bg-white text-[#0B1D2E] shadow-xs' : 'text-slate-600'
+                  viewMode === 'scheme' ? 'bg-white text-[#111827] shadow-xs' : 'text-slate-600'
                 }`}
               >
                 <CheckSquare className="h-3.5 w-3.5" />
@@ -1316,14 +1411,14 @@ ${node.innerHTML}
             className="print-sheet mx-auto max-w-[840px] rounded-2xl border border-slate-200 bg-white p-7 text-[#0F172A] shadow-sm sm:p-10"
           >
             {/* Official Kenyan Exam Header */}
-            <div className="border-b-2 border-[#0B1D2E] pb-4 text-center">
-              <p className="font-display text-xl font-bold uppercase tracking-wide text-[#0B1D2E]">
+            <div className="border-b-2 border-[#111827] pb-4 text-center">
+              <p className="font-display text-xl font-bold uppercase tracking-wide text-[#111827]">
                 {school.profile.name}
               </p>
               {school.profile.motto && (
                 <p className="text-xs italic text-slate-600">{school.profile.motto}</p>
               )}
-              <p className="mt-2 font-display text-base font-bold uppercase text-[#0B6B7C]">
+              <p className="mt-2 font-display text-base font-bold uppercase text-[#1E3A8A]">
                 {activeExam.title} — {activeExam.term}
                 {viewMode === 'scheme' ? ' (MARKING SCHEME)' : ''}
               </p>
@@ -1349,7 +1444,7 @@ ${node.innerHTML}
             {/* Instructions */}
             {viewMode === 'paper' && activeExam.instructions.length > 0 && (
               <div className="mb-5 rounded-xl bg-slate-50 px-4 py-3 text-xs">
-                <p className="font-bold uppercase text-[#0B1D2E]">Instructions to Candidates:</p>
+                <p className="font-bold uppercase text-[#111827]">Instructions to Candidates:</p>
                 <ol className="mt-1 list-decimal space-y-0.5 pl-4 text-slate-700">
                   {activeExam.instructions.map((ins, i) => (
                     <li key={i}>{ins}</li>
@@ -1363,7 +1458,7 @@ ${node.innerHTML}
               {activeExam.sections.map((sec, si) => (
                 <section key={si} className="space-y-4">
                   <div className="border-b border-slate-300 pb-1">
-                    <h2 className="font-display text-sm font-bold uppercase tracking-wide text-[#0B1D2E]">
+                    <h2 className="font-display text-sm font-bold uppercase tracking-wide text-[#111827]">
                       {sec.name}
                     </h2>
                     {sec.instructions && (

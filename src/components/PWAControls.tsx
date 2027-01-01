@@ -82,7 +82,7 @@ export const PWAInstallButton: React.FC = () => {
       <button
         type="button"
         onClick={() => void install()}
-        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#0B6B7C] px-3 py-1.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-[#095A69] whitespace-nowrap"
+        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#1E3A8A] px-3 py-1.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-[#095A69] whitespace-nowrap"
       >
         <Download className="h-3.5 w-3.5" />
         <span className="hidden sm:inline">Install App</span>
@@ -96,17 +96,17 @@ export const PWAInstallButton: React.FC = () => {
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#0B6B7C]/30 bg-[#0B6B7C]/5 px-3 py-1.5 text-xs font-medium text-[#0B6B7C] transition-colors hover:bg-[#0B6B7C]/10 whitespace-nowrap"
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#1E3A8A]/30 bg-[#1E3A8A]/5 px-3 py-1.5 text-xs font-medium text-[#1E3A8A] transition-colors hover:bg-[#1E3A8A]/10 whitespace-nowrap"
         >
           <Smartphone className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">Install App</span>
         </button>
 
         {showIOSGuide && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1D2E]/50 p-4 backdrop-blur-[1px]">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#111827]/50 p-4 backdrop-blur-[1px]">
             <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl">
               <div className="flex items-start justify-between gap-2">
-                <h3 className="font-display text-base font-semibold text-[#0B1D2E]">
+                <h3 className="font-display text-base font-semibold text-[#111827]">
                   Install Kirwa on iPhone / iPad
                 </h3>
                 <button
@@ -126,7 +126,7 @@ export const PWAInstallButton: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowIOSGuide(false)}
-                className="mt-4 w-full rounded-xl bg-[#0B1D2E] py-2.5 text-sm font-medium text-white hover:bg-[#132C44]"
+                className="mt-4 w-full rounded-xl bg-[#111827] py-2.5 text-sm font-medium text-white hover:bg-[#132C44]"
               >
                 Got it
               </button>

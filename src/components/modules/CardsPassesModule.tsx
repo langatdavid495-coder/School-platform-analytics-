@@ -40,7 +40,7 @@ function useQrMap(entries: Array<{ key: string; payload: string }>) {
           next[item.key] = await QRCode.toDataURL(item.payload, {
             width: 140,
             margin: 1,
-            color: { dark: '#0B1D2E', light: '#FFFFFF' },
+            color: { dark: '#111827', light: '#FFFFFF' },
           });
         } catch {
           // ignore QR render errors
@@ -250,7 +250,7 @@ export function CardsPassesModule({
               onClick={() => setTab(id)}
               className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
                 tab === id
-                  ? 'border-[#0B6B7C] bg-[#0B6B7C] text-white'
+                  ? 'border-[#1E3A8A] bg-[#1E3A8A] text-white'
                   : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
               }`}
             >
@@ -384,7 +384,7 @@ export function CardsPassesModule({
                 key={st.adm}
                 className="print-avoid-break overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm"
               >
-                <div className="flex items-center justify-between bg-[#0B1D2E] px-3.5 py-2.5 text-white">
+                <div className="flex items-center justify-between bg-[#111827] px-3.5 py-2.5 text-white">
                   <div className="flex items-center gap-2 min-w-0">
                     {school.profile.logo && (
                       <img
@@ -416,7 +416,7 @@ export function CardsPassesModule({
                       .toUpperCase()}
                   </div>
                   <div className="min-w-0 flex-1 space-y-0.5 text-[11px]">
-                    <p className="truncate text-sm font-bold text-[#0B1D2E]">{st.name}</p>
+                    <p className="truncate text-sm font-bold text-[#111827]">{st.name}</p>
                     <p className="text-slate-700">
                       <span className="font-semibold">ADM:</span>{' '}
                       <span className="font-mono">{st.adm}</span>
@@ -468,7 +468,7 @@ export function CardsPassesModule({
                 key={s.id}
                 className="print-avoid-break overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm"
               >
-                <div className="flex items-center justify-between bg-[#0B6B7C] px-3.5 py-2.5 text-white">
+                <div className="flex items-center justify-between bg-[#1E3A8A] px-3.5 py-2.5 text-white">
                   <div className="flex items-center gap-2 min-w-0">
                     {school.profile.logo && (
                       <img
@@ -486,7 +486,7 @@ export function CardsPassesModule({
                   </div>
                 </div>
                 <div className="flex items-center gap-3 p-3.5">
-                  <div className="flex h-16 w-14 shrink-0 items-center justify-center rounded-lg border border-teal-200 bg-teal-50 text-xs font-bold text-[#0B6B7C]">
+                  <div className="flex h-16 w-14 shrink-0 items-center justify-center rounded-lg border border-teal-200 bg-teal-50 text-xs font-bold text-[#1E3A8A]">
                     {s.name
                       .split(' ')
                       .map((p) => p[0])
@@ -495,8 +495,8 @@ export function CardsPassesModule({
                       .toUpperCase()}
                   </div>
                   <div className="min-w-0 flex-1 space-y-0.5 text-[11px]">
-                    <p className="truncate text-sm font-bold text-[#0B1D2E]">{s.name}</p>
-                    <p className="font-semibold text-[#0B6B7C]">{ROLE_LABELS[s.role]}</p>
+                    <p className="truncate text-sm font-bold text-[#111827]">{s.name}</p>
+                    <p className="font-semibold text-[#1E3A8A]">{ROLE_LABELS[s.role]}</p>
                     <p className="truncate text-slate-600">{s.detail}</p>
                     <p className="truncate font-mono text-[10px] text-slate-500">{s.email}</p>
                   </div>
@@ -530,10 +530,10 @@ export function CardsPassesModule({
               >
                 <div className="flex items-center justify-between border-b border-slate-200 bg-[#F8FAFC] px-4 py-2.5">
                   <div>
-                    <p className="text-xs font-bold uppercase tracking-wide text-[#0B1D2E]">
+                    <p className="text-xs font-bold uppercase tracking-wide text-[#111827]">
                       {schoolName}
                     </p>
-                    <p className="text-[11px] font-semibold text-[#0B6B7C]">
+                    <p className="text-[11px] font-semibold text-[#1E3A8A]">
                       EXAMINATION ENTRY CARD · {activeExamLabel}
                     </p>
                   </div>
@@ -543,7 +543,7 @@ export function CardsPassesModule({
                 </div>
                 <div className="flex items-start justify-between gap-3 p-4">
                   <div className="min-w-0 flex-1 space-y-1.5 text-xs">
-                    <p className="text-sm font-bold text-[#0B1D2E]">{st.name}</p>
+                    <p className="text-sm font-bold text-[#111827]">{st.name}</p>
                     <p className="text-slate-700">
                       <span className="font-semibold">ADM:</span>{' '}
                       <span className="font-mono">{st.adm}</span> ·{' '}
@@ -589,7 +589,7 @@ export function CardsPassesModule({
                 key={p.id}
                 className="print-avoid-break overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm"
               >
-                <div className="flex items-center justify-between bg-[#0B1D2E] px-4 py-2.5 text-white">
+                <div className="flex items-center justify-between bg-[#111827] px-4 py-2.5 text-white">
                   <div>
                     <p className="text-xs font-bold uppercase tracking-wide">{schoolName}</p>
                     <p className="text-[10px] text-amber-300 font-semibold">
@@ -607,7 +607,7 @@ export function CardsPassesModule({
                 </div>
                 <div className="flex items-start justify-between gap-3 p-4 text-xs">
                   <div className="space-y-1 flex-1 min-w-0">
-                    <p className="text-sm font-bold text-[#0B1D2E]">{p.studentName}</p>
+                    <p className="text-sm font-bold text-[#111827]">{p.studentName}</p>
                     <p className="text-slate-700">
                       <span className="font-semibold">ADM:</span>{' '}
                       <span className="font-mono">{p.adm}</span> · {p.className}

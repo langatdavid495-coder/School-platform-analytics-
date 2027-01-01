@@ -358,7 +358,7 @@ export function ProgressTrendsModule({
                     type="monotone"
                     dataKey="learner"
                     name={activeLearner.name}
-                    stroke="#0B6B7C"
+                    stroke="#1E3A8A"
                     strokeWidth={3}
                     dot={{ r: 5 }}
                     connectNulls
@@ -391,7 +391,7 @@ export function ProgressTrendsModule({
                   <Tooltip />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
                   <Bar dataKey="previous" name="Previous (%)" fill="#94A3B8" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="current" name="Latest (%)" fill="#0B6B7C" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="current" name="Latest (%)" fill="#1E3A8A" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -420,7 +420,7 @@ export function ProgressTrendsModule({
                 key={`n-${w.adm}`}
                 type="button"
                 onClick={() => setSelectedAdm(w.adm)}
-                className="font-semibold text-[#0B6B7C] hover:underline cursor-pointer text-left"
+                className="font-semibold text-[#1E3A8A] hover:underline cursor-pointer text-left"
               >
                 {w.name}
               </button>,

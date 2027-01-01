@@ -164,7 +164,7 @@ function formatClockTime(iso: string): string {
 
 function avatarTone(name: string): string {
   const tones = [
-    'bg-[#0B6B7C]',
+    'bg-[#1E3A8A]',
     'bg-[#1D4ED8]',
     'bg-[#0F766E]',
     'bg-[#4338CA]',
@@ -265,7 +265,7 @@ const VideoTile: React.FC<VideoTileProps> = ({
             </span>
           )}
           {screenSharing && (
-            <span className="inline-flex items-center gap-1 rounded-lg bg-[#0B6B7C] px-2 py-1 text-[11px] font-medium text-white shadow-sm">
+            <span className="inline-flex items-center gap-1 rounded-lg bg-[#1E3A8A] px-2 py-1 text-[11px] font-medium text-white shadow-sm">
               <MonitorUp className="h-3 w-3" />
               {!compact && 'Presenting'}
             </span>
@@ -1475,7 +1475,7 @@ export const KirwaMeetModule: React.FC<KirwaMeetModuleProps> = ({
         {/* Top slim bar */}
         <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[#0F172A] px-4 sm:px-5">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0B6B7C] text-white">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1E3A8A] text-white">
               <Video className="h-4 w-4" />
             </div>
             <div className="min-w-0">
@@ -1627,7 +1627,7 @@ export const KirwaMeetModule: React.FC<KirwaMeetModuleProps> = ({
                       onClick={() => setDrawerTab(tab)}
                       className={`rounded-md px-2.5 py-1 text-xs font-medium capitalize transition-colors ${
                         drawerTab === tab
-                          ? 'bg-[#0B6B7C] text-white'
+                          ? 'bg-[#1E3A8A] text-white'
                           : 'text-slate-300 hover:text-white'
                       }`}
                     >
@@ -1758,7 +1758,7 @@ export const KirwaMeetModule: React.FC<KirwaMeetModuleProps> = ({
                             </div>
                             <div
                               className={`max-w-[85%] rounded-2xl px-3 py-2 text-xs leading-relaxed break-words ${
-                                mine ? 'bg-[#0B6B7C] text-white' : 'bg-white/10 text-slate-100'
+                                mine ? 'bg-[#1E3A8A] text-white' : 'bg-white/10 text-slate-100'
                               }`}
                             >
                               {m.text}
@@ -1783,7 +1783,7 @@ export const KirwaMeetModule: React.FC<KirwaMeetModuleProps> = ({
                         type="submit"
                         disabled={!chatDraft.trim()}
                         aria-label="Send message"
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0B6B7C] text-white transition-colors hover:bg-[#0E7E92] disabled:opacity-40"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1E3A8A] text-white transition-colors hover:bg-[#0E7E92] disabled:opacity-40"
                       >
                         <Send className="h-3.5 w-3.5" />
                       </button>
@@ -1826,7 +1826,7 @@ export const KirwaMeetModule: React.FC<KirwaMeetModuleProps> = ({
                     <button
                       type="button"
                       onClick={() => void copyText(shareUrl, 'link', 'Meeting link')}
-                      className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#0B6B7C] px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-[#0E7E92]"
+                      className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#1E3A8A] px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-[#0E7E92]"
                     >
                       {copiedFlag === 'link' ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
                       Copy meeting link
@@ -1888,7 +1888,7 @@ export const KirwaMeetModule: React.FC<KirwaMeetModuleProps> = ({
               aria-label={screenSharing ? 'Stop presenting' : 'Present screen'}
               className={`flex h-11 w-11 items-center justify-center rounded-full transition-colors ${
                 screenSharing
-                  ? 'bg-[#0B6B7C] text-white hover:bg-[#0E7E92]'
+                  ? 'bg-[#1E3A8A] text-white hover:bg-[#0E7E92]'
                   : 'bg-[#1E293B] text-white hover:bg-[#334155]'
               }`}
             >
@@ -1922,7 +1922,7 @@ export const KirwaMeetModule: React.FC<KirwaMeetModuleProps> = ({
                 aria-label="Send reaction"
                 className={`flex h-11 w-11 items-center justify-center rounded-full transition-colors ${
                   showReactionsMenu
-                    ? 'bg-[#0B6B7C] text-white'
+                    ? 'bg-[#1E3A8A] text-white'
                     : 'bg-[#1E293B] text-white hover:bg-[#334155]'
                 }`}
               >
@@ -1954,7 +1954,7 @@ export const KirwaMeetModule: React.FC<KirwaMeetModuleProps> = ({
               aria-label="People"
               className={`relative flex h-11 items-center justify-center gap-1.5 rounded-full px-3.5 transition-colors ${
                 drawerTab === 'people'
-                  ? 'bg-[#0B6B7C] text-white'
+                  ? 'bg-[#1E3A8A] text-white'
                   : 'bg-[#1E293B] text-white hover:bg-[#334155]'
               }`}
             >
@@ -1970,7 +1970,7 @@ export const KirwaMeetModule: React.FC<KirwaMeetModuleProps> = ({
               aria-label="Meeting chat"
               className={`relative flex h-11 w-11 items-center justify-center rounded-full transition-colors ${
                 drawerTab === 'chat'
-                  ? 'bg-[#0B6B7C] text-white'
+                  ? 'bg-[#1E3A8A] text-white'
                   : 'bg-[#1E293B] text-white hover:bg-[#334155]'
               }`}
             >
@@ -1990,7 +1990,7 @@ export const KirwaMeetModule: React.FC<KirwaMeetModuleProps> = ({
               aria-label="Meeting details"
               className={`flex h-11 w-11 items-center justify-center rounded-full transition-colors ${
                 drawerTab === 'info'
-                  ? 'bg-[#0B6B7C] text-white'
+                  ? 'bg-[#1E3A8A] text-white'
                   : 'bg-[#1E293B] text-white hover:bg-[#334155]'
               }`}
             >
@@ -2049,7 +2049,7 @@ export const KirwaMeetModule: React.FC<KirwaMeetModuleProps> = ({
         {/* Left column: Actions & Rooms */}
         <div className="space-y-5 lg:col-span-7">
           <div>
-            <h1 className="font-display text-2xl font-semibold tracking-tight text-[#0B1D2E] sm:text-3xl">
+            <h1 className="font-display text-2xl font-semibold tracking-tight text-[#111827] sm:text-3xl">
               Kirwa Meet
             </h1>
             <p className="mt-1.5 text-sm text-slate-600">
@@ -2070,7 +2070,7 @@ export const KirwaMeetModule: React.FC<KirwaMeetModuleProps> = ({
                 onChange={(e) => setMeetingTitleInput(e.target.value)}
                 placeholder="e.g. Form 3 Staff Briefing or Parent Consultation"
                 maxLength={80}
-                className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 py-2.5 text-sm text-[#0B1D2E] placeholder:text-slate-400 focus:border-[#0B6B7C] focus:bg-white focus:ring-2 focus:ring-[#0B6B7C]/15 focus:outline-none"
+                className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-slate-400 focus:border-[#1E3A8A] focus:bg-white focus:ring-2 focus:ring-[#1E3A8A]/15 focus:outline-none"
               />
             </div>
 
@@ -2079,7 +2079,7 @@ export const KirwaMeetModule: React.FC<KirwaMeetModuleProps> = ({
                 type="button"
                 disabled={creatingRoom}
                 onClick={() => void createMeetingRoom(true)}
-                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-[#0B6B7C] px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-[#095A69] disabled:opacity-60 whitespace-nowrap"
+                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-[#1E3A8A] px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-[#095A69] disabled:opacity-60 whitespace-nowrap"
               >
                 <Video className="h-4 w-4" />
                 {creatingRoom ? 'Starting...' : 'New Meeting'}
@@ -2088,7 +2088,7 @@ export const KirwaMeetModule: React.FC<KirwaMeetModuleProps> = ({
                 type="button"
                 disabled={creatingRoom}
                 onClick={() => void createMeetingRoom(false)}
-                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-[#0B1D2E] transition-colors hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap"
+                className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-[#111827] transition-colors hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap"
               >
                 <Link2 className="h-4 w-4 text-slate-500" />
                 Create link for later
@@ -2108,12 +2108,12 @@ export const KirwaMeetModule: React.FC<KirwaMeetModuleProps> = ({
                   value={joinCodeInput}
                   onChange={(e) => setJoinCodeInput(e.target.value)}
                   placeholder="Enter a meeting code or ?meet= link"
-                  className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-[#0B1D2E] placeholder:text-slate-400 focus:border-[#0B6B7C] focus:ring-2 focus:ring-[#0B6B7C]/15 focus:outline-none"
+                  className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-slate-400 focus:border-[#1E3A8A] focus:ring-2 focus:ring-[#1E3A8A]/15 focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={!joinCodeInput.trim()}
-                  className="inline-flex min-h-[42px] items-center justify-center rounded-xl bg-[#0B1D2E] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#132C44] disabled:opacity-40 whitespace-nowrap"
+                  className="inline-flex min-h-[42px] items-center justify-center rounded-xl bg-[#111827] px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#132C44] disabled:opacity-40 whitespace-nowrap"
                 >
                   Join
                 </button>
@@ -2125,7 +2125,7 @@ export const KirwaMeetModule: React.FC<KirwaMeetModuleProps> = ({
           <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(11,29,46,0.04)]">
             <div className="flex items-center justify-between gap-2 pb-3">
               <div>
-                <h2 className="font-display text-sm font-semibold text-[#0B1D2E]">
+                <h2 className="font-display text-sm font-semibold text-[#111827]">
                   Live school meetings
                 </h2>
                 <p className="text-xs text-slate-500">
@@ -2153,7 +2153,7 @@ export const KirwaMeetModule: React.FC<KirwaMeetModuleProps> = ({
                   <div key={r.code} className="flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-0">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <p className="truncate text-sm font-medium text-[#0B1D2E]">{r.title}</p>
+                        <p className="truncate text-sm font-medium text-[#111827]">{r.title}</p>
                         {r.locked && <Lock className="h-3.5 w-3.5 shrink-0 text-amber-600" />}
                       </div>
                       <p className="mt-0.5 text-xs text-slate-500">
@@ -2167,7 +2167,7 @@ export const KirwaMeetModule: React.FC<KirwaMeetModuleProps> = ({
                       type="button"
                       disabled={r.locked}
                       onClick={() => void joinMeeting(r.code, r.title)}
-                      className="shrink-0 rounded-xl bg-[#0B6B7C] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-[#095A69] disabled:bg-slate-200 disabled:text-slate-500 whitespace-nowrap"
+                      className="shrink-0 rounded-xl bg-[#1E3A8A] px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-[#095A69] disabled:bg-slate-200 disabled:text-slate-500 whitespace-nowrap"
                     >
                       {r.locked ? 'Locked' : 'Join'}
                     </button>
@@ -2180,14 +2180,14 @@ export const KirwaMeetModule: React.FC<KirwaMeetModuleProps> = ({
           {/* Saved / Recent Meetings */}
           {savedMeetings.length > 0 && (
             <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(11,29,46,0.04)]">
-              <h2 className="font-display text-sm font-semibold text-[#0B1D2E]">
+              <h2 className="font-display text-sm font-semibold text-[#111827]">
                 Recent & saved links
               </h2>
               <div className="mt-2 divide-y divide-slate-100">
                 {savedMeetings.map((m) => (
                   <div key={m.code} className="flex items-center justify-between gap-3 py-2.5 last:pb-0">
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-[#0B1D2E]">{m.title}</p>
+                      <p className="truncate text-sm font-medium text-[#111827]">{m.title}</p>
                       <p className="text-xs text-slate-500">
                         <span className="font-mono">{m.code}</span> · {m.hostName}
                       </p>
@@ -2210,7 +2210,7 @@ export const KirwaMeetModule: React.FC<KirwaMeetModuleProps> = ({
                       <button
                         type="button"
                         onClick={() => void joinMeeting(m.code, m.title)}
-                        className="rounded-lg border border-[#0B6B7C]/30 bg-[#0B6B7C]/5 px-3 py-1.5 text-xs font-medium text-[#0B6B7C] hover:bg-[#0B6B7C]/10 whitespace-nowrap"
+                        className="rounded-lg border border-[#1E3A8A]/30 bg-[#1E3A8A]/5 px-3 py-1.5 text-xs font-medium text-[#1E3A8A] hover:bg-[#1E3A8A]/10 whitespace-nowrap"
                       >
                         Rejoin
                       </button>
@@ -2232,34 +2232,34 @@ export const KirwaMeetModule: React.FC<KirwaMeetModuleProps> = ({
           {/* Schedule Meeting & Timetable Quick-Fill */}
           <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(11,29,46,0.04)]">
             <div className="flex items-center gap-2 mb-3">
-              <Calendar className="h-4 w-4 text-[#0B6B7C]" />
-              <h2 className="font-display text-sm font-semibold text-[#0B1D2E]">
+              <Calendar className="h-4 w-4 text-[#1E3A8A]" />
+              <h2 className="font-display text-sm font-semibold text-[#111827]">
                 Schedule a Meeting
               </h2>
             </div>
             <form onSubmit={handleScheduleMeeting} className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <input
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#0B1D2E] sm:col-span-2"
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#111827] sm:col-span-2"
                 placeholder="Meeting title (e.g. Form 4 Mathematics Revision)"
                 value={schedTitle}
                 onChange={(e) => setSchedTitle(e.target.value)}
               />
               <input
                 type="date"
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#0B1D2E]"
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#111827]"
                 value={schedDate}
                 onChange={(e) => setSchedDate(e.target.value)}
                 required
               />
               <input
                 type="time"
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#0B1D2E]"
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#111827]"
                 value={schedTime}
                 onChange={(e) => setSchedTime(e.target.value)}
                 required
               />
               <select
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#0B1D2E]"
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#111827]"
                 value={schedClass}
                 onChange={(e) => setSchedClass(e.target.value)}
               >
@@ -2271,14 +2271,14 @@ export const KirwaMeetModule: React.FC<KirwaMeetModuleProps> = ({
                 ))}
               </select>
               <input
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#0B1D2E]"
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-[#111827]"
                 placeholder="Subject (optional)"
                 value={schedSubject}
                 onChange={(e) => setSchedSubject(e.target.value)}
               />
               <button
                 type="submit"
-                className="sm:col-span-2 rounded-xl bg-[#0B6B7C] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#095A69] cursor-pointer"
+                className="sm:col-span-2 rounded-xl bg-[#1E3A8A] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#095A69] cursor-pointer"
               >
                 Schedule & Save Invite Link
               </button>
@@ -2313,7 +2313,7 @@ export const KirwaMeetModule: React.FC<KirwaMeetModuleProps> = ({
                 {scheduledMeetings.map((sm) => (
                   <div key={sm.id} className="flex items-center justify-between gap-2 py-2.5">
                     <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold text-[#0B1D2E]">{sm.title}</p>
+                      <p className="truncate text-xs font-semibold text-[#111827]">{sm.title}</p>
                       <p className="text-[11px] text-slate-500">
                         {sm.date} at {sm.time} · <span className="font-mono">{sm.code}</span>
                       </p>
@@ -2336,7 +2336,7 @@ export const KirwaMeetModule: React.FC<KirwaMeetModuleProps> = ({
                       <button
                         type="button"
                         onClick={() => void joinMeeting(sm.code, sm.title)}
-                        className="rounded-lg bg-[#0B6B7C]/10 px-2.5 py-1 text-[11px] font-semibold text-[#0B6B7C] hover:bg-[#0B6B7C]/20 cursor-pointer"
+                        className="rounded-lg bg-[#1E3A8A]/10 px-2.5 py-1 text-[11px] font-semibold text-[#1E3A8A] hover:bg-[#1E3A8A]/20 cursor-pointer"
                       >
                         Start / Join
                       </button>
@@ -2361,7 +2361,7 @@ export const KirwaMeetModule: React.FC<KirwaMeetModuleProps> = ({
           <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(11,29,46,0.04)]">
             <div className="flex items-center justify-between gap-2 mb-2">
               <div>
-                <h2 className="font-display text-sm font-semibold text-[#0B1D2E]">
+                <h2 className="font-display text-sm font-semibold text-[#111827]">
                   Auto-Attendance Log ({attendanceLogs.length})
                 </h2>
                 <p className="text-[11px] text-slate-500">
@@ -2395,7 +2395,7 @@ export const KirwaMeetModule: React.FC<KirwaMeetModuleProps> = ({
                   <tbody className="divide-y divide-slate-100">
                     {attendanceLogs.slice(0, 30).map((a) => (
                       <tr key={a.id}>
-                        <td className="px-2.5 py-1.5 font-medium text-[#0B1D2E]">
+                        <td className="px-2.5 py-1.5 font-medium text-[#111827]">
                           {a.peerName}{' '}
                           <span className="text-[10px] text-slate-400">({a.role})</span>
                         </td>
@@ -2476,7 +2476,7 @@ export const KirwaMeetModule: React.FC<KirwaMeetModuleProps> = ({
             </div>
 
             <div className="mt-3 flex items-center justify-between gap-2 text-xs text-slate-600">
-              <span>Joining as <strong className="font-medium text-[#0B1D2E]">{userRoleLabel}</strong></span>
+              <span>Joining as <strong className="font-medium text-[#111827]">{userRoleLabel}</strong></span>
               <span className="text-slate-400">
                 {muted ? 'Mic off' : 'Mic ready'} · {videoOff ? 'Cam off' : 'Cam ready'}
               </span>

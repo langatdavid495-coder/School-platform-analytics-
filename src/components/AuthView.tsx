@@ -9,9 +9,9 @@ import {
   ShieldCheck,
   UserPlus,
 } from 'lucide-react';
-import heroCampusImg from '../assets/images/auth_campus_hero_1798520154223.jpg';
-import mobileCampusImg from '../assets/images/auth_mobile_header_1798520154483.jpg';
-import { signInWithGoogle, signOutFromFirebase } from '../lib/firebase';
+import heroCampusImg from '../assets/images/edu_hero_classroom_1798832647838.jpg';
+import mobileCampusImg from '../assets/images/edu_mobile_study_1798832648244.jpg';
+import { signInWithGoogle, signOutFromFirebase, trackEvent } from '../lib/firebase';
 import {
   CloudMembership,
   createSchoolInCloud,
@@ -84,6 +84,7 @@ export function AuthView({
     setBusy(true);
     try {
       await signInWithGoogle();
+      trackEvent('login', { method: 'google' });
       toast('Signed in with Google.', 'success');
     } catch (err) {
       const code = (err as { code?: string })?.code || '';
@@ -144,6 +145,7 @@ export function AuthView({
         name: full,
         createdAt: Date.now(),
       };
+      trackEvent('school_created', { county: county.trim() || 'unspecified' });
       toast(`${name} created and synced to Firebase.`, 'success');
       onSchoolCreated(session, school, schoolId);
     } catch (err) {
@@ -224,80 +226,89 @@ export function AuthView({
   }
 
   return (
-    <div className="min-h-screen bg-[#F3F6F9] flex flex-col lg:flex-row lg:items-stretch">
-      {/* Desktop Editorial Campus Showcase */}
-      <aside className="relative hidden lg:flex lg:w-[49%] xl:w-[51%] flex-col justify-between overflow-hidden bg-[#0B1D2E] p-12 xl:p-14 text-white">
+    <div className="min-h-screen bg-[#F7F8FA] flex flex-col lg:flex-row lg:items-stretch">
+      {/* Desktop Editorial Educational Showcase */}
+      <aside className="relative hidden lg:flex lg:w-[50%] xl:w-[52%] flex-col justify-between overflow-hidden bg-[#0F1E4A] p-12 xl:p-14 text-white">
         <img
           src={heroCampusImg}
-          alt="Modern sunlit school campus courtyard"
+          alt="Students studying with books, globe, and teacher explaining geometry inside a sunlit classroom"
           referrerPolicy="no-referrer"
           className="absolute inset-0 h-full w-full object-cover object-center"
         />
         <div
-          className="absolute inset-0 bg-gradient-to-t from-[#071522]/95 via-[#0B1D2E]/55 to-[#0B1D2E]/45"
+          className="absolute inset-0 bg-gradient-to-t from-[#0F1E4A]/95 via-[#172D6B]/55 to-[#0F1E4A]/35"
           aria-hidden="true"
         />
 
         <div className="relative z-10 flex items-center gap-3">
           <KirwaLogo size="md" tone="light" />
-          <span className="font-display text-lg font-semibold tracking-tight text-white whitespace-nowrap">
+          <span className="font-display text-lg font-bold tracking-tight text-white whitespace-nowrap">
             Kirwa Analytics
           </span>
         </div>
 
         <div className="relative z-10 max-w-lg">
+          <div className="mb-4 h-1 w-12 rounded-full bg-[#F59E0B]" aria-hidden="true" />
           <h1
-            className="font-display font-semibold leading-[1.08] tracking-tight text-white text-balance"
+            className="font-display font-bold leading-[1.06] tracking-tight text-white text-balance"
             style={{ fontSize: 'clamp(2.25rem, 3.3vw, 3.35rem)' }}
           >
-            Every learner’s progress, beautifully organized.
+            Built for Kenyan classrooms and excellence.
           </h1>
-          <p className="mt-5 max-w-md text-[15px] leading-relaxed text-slate-200">
-            A fast, cloud-synced academic workspace for CBC/CBE and 8-4-4 schools — from marks entry
-            and broadsheet merit lists to official release forms and parent SMS alerts.
+          <p className="mt-5 max-w-md text-[15px] leading-relaxed text-blue-100">
+            A modern academic platform for CBC/CBE and 8-4-4 schools — marks entry, merit
+            broadsheets, report forms, M-Pesa billing, and live sync across every teacher’s phone.
           </p>
 
-          <div className="mt-10 grid grid-cols-3 gap-6 border-t border-white/20 pt-7">
+          <div className="mt-9 grid grid-cols-3 gap-6 border-t border-white/20 pt-6">
             <div>
-              <p className="font-display text-base font-semibold text-white">CBC &amp; 8-4-4</p>
-              <p className="mt-1 text-xs leading-snug text-slate-300">Dual grading engines built in</p>
+              <p className="font-display text-base font-bold text-[#FDE68A]">CBC &amp; 8-4-4</p>
+              <p className="mt-1 text-xs leading-snug text-blue-100/90">Dual grading engines</p>
             </div>
             <div>
-              <p className="font-display text-base font-semibold text-white">Release Packets</p>
-              <p className="mt-1 text-xs leading-snug text-slate-300">Merit broadsheets &amp; report forms</p>
+              <p className="font-display text-base font-bold text-[#FDE68A]">Live Sync</p>
+              <p className="mt-1 text-xs leading-snug text-blue-100/90">Marks update on every phone</p>
             </div>
             <div>
-              <p className="font-display text-base font-semibold text-white">Every Device</p>
-              <p className="mt-1 text-xs leading-snug text-slate-300">Phone, tablet &amp; desktop sync</p>
+              <p className="font-display text-base font-bold text-[#FDE68A]">Release Ready</p>
+              <p className="mt-1 text-xs leading-snug text-blue-100/90">Broadsheets &amp; PDF slips</p>
+            </div>
+          </div>
+
+          <div className="mt-8 flex items-center gap-3 border-t border-white/15 pt-5">
+            <KirwaLogo size="sm" tone="light" />
+            <div>
+              <p className="text-xs font-semibold text-white">Emmanuel Cheborge</p>
+              <p className="text-[11px] text-blue-200">Founder, Kirwa Analytics</p>
             </div>
           </div>
         </div>
       </aside>
 
-      {/* Mobile Scenic Header */}
-      <div className="relative h-52 w-full overflow-hidden bg-[#0B1D2E] lg:hidden">
+      {/* Mobile Educational Study Header */}
+      <div className="relative h-56 w-full overflow-hidden bg-[#0F1E4A] lg:hidden">
         <img
           src={mobileCampusImg}
-          alt="School campus pavilion overlooking green hills at sunrise"
+          alt="Students studying together outdoors with textbooks, geometry sets, and tablets"
           referrerPolicy="no-referrer"
-          className="h-full w-full object-cover object-center"
+          className="h-full w-full object-cover object-[50%_78%]"
         />
         <div
-          className="absolute inset-0 bg-gradient-to-t from-[#071522]/92 via-[#0B1D2E]/45 to-[#0B1D2E]/30"
+          className="absolute inset-0 bg-gradient-to-t from-[#0F1E4A]/92 via-[#172D6B]/45 to-[#0F1E4A]/25"
           aria-hidden="true"
         />
         <div className="absolute inset-0 flex flex-col justify-between p-5 text-white">
           <div className="flex items-center gap-2.5">
             <KirwaLogo size="sm" tone="light" />
-            <span className="font-display text-base font-semibold tracking-tight whitespace-nowrap">
+            <span className="font-display text-base font-bold tracking-tight whitespace-nowrap">
               Kirwa Analytics
             </span>
           </div>
           <div>
-            <h1 className="font-display text-2xl font-semibold leading-tight tracking-tight text-balance">
-              School records, marks &amp; reports in one place.
+            <h1 className="font-display text-2xl font-bold leading-tight tracking-tight text-balance">
+              Academic records &amp; marks, built for schools.
             </h1>
-            <p className="mt-1 text-xs text-slate-200">
+            <p className="mt-1 text-xs text-blue-100">
               CBC/CBE &amp; 8-4-4 · Real-time sync across devices
             </p>
           </div>
@@ -307,12 +318,12 @@ export function AuthView({
       {/* Right Authentication & Onboarding Workspace */}
       <main className="flex flex-1 flex-col items-center justify-center px-4 py-8 sm:px-8 lg:px-12 lg:py-12">
         <div className="animate-soft-in w-full max-w-[490px]">
-          <div className="rounded-2xl border border-slate-200/85 bg-white p-6 shadow-[0_12px_40px_rgba(11,29,46,0.06)] sm:p-8">
+          <div className="rounded-2xl border border-[#E4E7EC] bg-white p-6 sm:p-8">
             {!user ? (
               <div className="space-y-6">
                 <div>
-                  <p className="text-xs font-medium text-[#0B6B7C]">School Portal</p>
-                  <h2 className="mt-1.5 font-display text-2xl font-semibold tracking-tight text-[#0B1D2E]">
+                  <p className="text-xs font-medium text-[#1E3A8A]">School Portal</p>
+                  <h2 className="mt-1.5 font-display text-2xl font-semibold tracking-tight text-[#111827]">
                     Welcome back
                   </h2>
                   <p className="mt-2 text-sm leading-relaxed text-slate-600">
@@ -366,11 +377,11 @@ export function AuthView({
 
                 <div className="border-t border-slate-100 pt-5 space-y-2.5 text-xs leading-relaxed text-slate-600">
                   <p>
-                    <strong className="font-semibold text-[#0B1D2E]">Heads of Examination:</strong>{' '}
+                    <strong className="font-semibold text-[#111827]">Heads of Examination:</strong>{' '}
                     Register your school and get a unique shareable code for your staff.
                   </p>
                   <p>
-                    <strong className="font-semibold text-[#0B1D2E]">Teachers &amp; Staff:</strong>{' '}
+                    <strong className="font-semibold text-[#111827]">Teachers &amp; Staff:</strong>{' '}
                     Enter your school code or open your invite link to jump straight to your panel.
                   </p>
                 </div>
@@ -379,7 +390,7 @@ export function AuthView({
               <div className="space-y-5">
                 <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
                   <div className="min-w-0">
-                    <h2 className="truncate font-display text-xl font-semibold tracking-tight text-[#0B1D2E]">
+                    <h2 className="truncate font-display text-xl font-semibold tracking-tight text-[#111827]">
                       {user.displayName || 'Welcome'}
                     </h2>
                     <p className="truncate text-xs text-slate-500">{user.email}</p>
@@ -387,7 +398,7 @@ export function AuthView({
                   <button
                     type="button"
                     onClick={() => void signOutFromFirebase()}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-[#0B1D2E]"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-[#111827]"
                   >
                     <LogOut className="h-3.5 w-3.5" />
                     Switch
@@ -429,17 +440,17 @@ export function AuthView({
                                 .catch((err) => setError(err instanceof Error ? err.message : 'Failed to open school.'))
                                 .finally(() => setBusy(false));
                             }}
-                            className="group flex w-full items-center justify-between rounded-xl border border-slate-200 bg-[#F8FAFC] px-4 py-3.5 text-left transition-all duration-150 hover:border-[#0B6B7C] hover:bg-white hover:shadow-[0_4px_14px_rgba(11,107,124,0.08)]"
+                            className="group flex w-full items-center justify-between rounded-xl border border-slate-200 bg-[#F8FAFC] px-4 py-3.5 text-left transition-all duration-150 hover:border-[#1E3A8A] hover:bg-white hover:shadow-[0_4px_14px_rgba(11,107,124,0.08)]"
                           >
                             <div className="min-w-0">
-                              <p className="truncate font-display text-sm font-semibold text-[#0B1D2E]">
+                              <p className="truncate font-display text-sm font-semibold text-[#111827]">
                                 {m.schoolName}
                               </p>
                               <p className="mt-0.5 text-xs text-slate-500">
                                 {ROLE_LABELS[m.role]} · <span className="font-mono">{m.schoolCode}</span>
                               </p>
                             </div>
-                            <ArrowRight className="h-4 w-4 shrink-0 text-[#0B6B7C] transition-transform duration-150 group-hover:translate-x-0.5" />
+                            <ArrowRight className="h-4 w-4 shrink-0 text-[#1E3A8A] transition-transform duration-150 group-hover:translate-x-0.5" />
                           </button>
                         ))}
                       </div>
@@ -492,8 +503,8 @@ export function AuthView({
                         }}
                         className={`rounded-lg px-2 py-2 text-xs font-semibold transition-all duration-150 whitespace-nowrap ${
                           tab === 'register'
-                            ? 'bg-white text-[#0B1D2E] shadow-sm'
-                            : 'text-slate-600 hover:text-[#0B1D2E]'
+                            ? 'bg-white text-[#111827] shadow-sm'
+                            : 'text-slate-600 hover:text-[#111827]'
                         }`}
                       >
                         Register New School
@@ -507,8 +518,8 @@ export function AuthView({
                         }}
                         className={`rounded-lg px-2 py-2 text-xs font-semibold transition-all duration-150 whitespace-nowrap ${
                           tab === 'join'
-                            ? 'bg-white text-[#0B1D2E] shadow-sm'
-                            : 'text-slate-600 hover:text-[#0B1D2E]'
+                            ? 'bg-white text-[#111827] shadow-sm'
+                            : 'text-slate-600 hover:text-[#111827]'
                         }`}
                       >
                         Join School (Staff)
@@ -652,7 +663,7 @@ export function AuthView({
           </div>
 
           <p className="mt-5 flex items-center justify-center gap-1.5 text-center text-xs text-slate-500">
-            <ShieldCheck className="h-3.5 w-3.5 text-[#0B6B7C]" />
+            <ShieldCheck className="h-3.5 w-3.5 text-[#1E3A8A]" />
             Secured by Firebase Authentication &amp; Cloud Firestore
           </p>
         </div>

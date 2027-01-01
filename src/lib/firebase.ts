@@ -1,4 +1,5 @@
 import { initializeApp } from 'firebase/app';
+import { type Analytics, getAnalytics, isSupported, logEvent } from 'firebase/analytics';
 import {
   GoogleAuthProvider,
   browserLocalPersistence,
@@ -22,6 +23,41 @@ googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
 export const FIREBASE_DATABASE_ID = firebaseConfig.firestoreDatabaseId;
+
+let analyticsInstance: Analytics | null = null;
+const analyticsReady: Promise<Analytics | null> =
+  typeof window !== 'undefined' && firebaseConfig.measurementId
+    ? isSupported()
+        .then((supported) => {
+          if (!supported) return null;
+          analyticsInstance = getAnalytics(app);
+          return analyticsInstance;
+        })
+        .catch(() => null)
+    : Promise.resolve(null);
+
+export function trackEvent(
+  eventName: string,
+  params?: Record<string, string | number | boolean>,
+): void {
+  if (typeof window === 'undefined') return;
+  if (analyticsInstance) {
+    try {
+      logEvent(analyticsInstance, eventName, params);
+    } catch {
+      // ignore analytics errors (e.g. ad blockers)
+    }
+    return;
+  }
+  void analyticsReady.then((instance) => {
+    if (!instance) return;
+    try {
+      logEvent(instance, eventName, params);
+    } catch {
+      // ignore analytics errors
+    }
+  });
+}
 
 export enum OperationType {
   CREATE = 'create',

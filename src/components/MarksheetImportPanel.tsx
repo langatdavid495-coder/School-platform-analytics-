@@ -246,8 +246,8 @@ export function MarksheetImportPanel({
         onClick={() => fileRef.current?.click()}
         className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-7 text-center transition-colors cursor-pointer ${
           dragging
-            ? 'border-[#0B6B7C] bg-teal-50/70'
-            : 'border-slate-300 bg-[#F8FAFC] hover:border-[#0B6B7C]/60'
+            ? 'border-[#1E3A8A] bg-teal-50/70'
+            : 'border-slate-300 bg-[#F8FAFC] hover:border-[#1E3A8A]/60'
         }`}
       >
         <input
@@ -261,8 +261,8 @@ export function MarksheetImportPanel({
             e.target.value = '';
           }}
         />
-        <FileSpreadsheet className="h-8 w-8 text-[#0B6B7C]" />
-        <p className="mt-2 text-sm font-semibold text-[#0B1D2E]">
+        <FileSpreadsheet className="h-8 w-8 text-[#1E3A8A]" />
+        <p className="mt-2 text-sm font-semibold text-[#111827]">
           {fileName || 'Drag & drop an Excel (.xlsx) or CSV marksheet here'}
         </p>
         <p className="mt-1 text-xs text-slate-500">

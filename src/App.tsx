@@ -623,12 +623,12 @@ function KirwaApp() {
 
   if (!authReady || (user && loadingSchool && !school)) {
     return (
-      <div className="min-h-screen bg-[#F3F6F9] flex items-center justify-center p-6">
+      <div className="min-h-screen bg-[#F7F8FA] flex items-center justify-center p-6">
         <div className="animate-soft-in flex flex-col items-center gap-3.5 text-center">
           <KirwaLogo size="lg" />
           <div>
-            <p className="font-display text-base font-semibold text-[#0B1D2E]">Kirwa Analytics</p>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="font-display text-lg font-bold tracking-tight text-[#111827]">Kirwa Analytics</p>
+            <p className="mt-0.5 text-xs text-[#6B7280]">
               {loadingSchool ? 'Loading your school workspace...' : 'Checking sign-in status...'}
             </p>
           </div>
@@ -693,10 +693,10 @@ function KirwaApp() {
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
             <Lock className="h-6 w-6" />
           </div>
-          <h2 className="mt-4 font-display text-xl font-semibold text-[#0B1D2E]">
+          <h2 className="mt-4 font-display text-xl font-semibold text-[#111827]">
             School Subscription Has Ended
           </h2>
-          <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+          <p className="mt-2 text-sm text-[#4B5563] leading-relaxed">
             Your 1-month free trial or active school days have ended. School account activities are
             temporarily paused until the license is renewed (30 days = KSh 25 per learner).
           </p>
@@ -705,7 +705,7 @@ function KirwaApp() {
               <button
                 type="button"
                 onClick={() => setSubModalOpen(true)}
-                className="w-full sm:w-auto rounded-xl bg-[#0B6B7C] px-6 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-[#084D59]"
+                className="w-full sm:w-auto rounded-xl bg-[#1E3A8A] px-6 py-2.5 text-sm font-medium text-white shadow-sm transition-colors hover:bg-[#172D6B]"
               >
                 Answer Questions &amp; Pay to Unlock
               </button>
@@ -717,7 +717,7 @@ function KirwaApp() {
             <button
               type="button"
               onClick={() => setSection('dashboard')}
-              className="w-full sm:w-auto rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+              className="w-full sm:w-auto rounded-xl border border-[#E4E7EC] bg-white px-5 py-2.5 text-sm font-medium text-[#374151] transition-colors hover:bg-[#F7F8FA]"
             >
               Back to Dashboard
             </button>
@@ -839,31 +839,31 @@ function KirwaApp() {
     .join('');
 
   return (
-    <div className="min-h-screen bg-[#F3F6F9] flex">
+    <div className="min-h-screen bg-[#F7F8FA] flex">
       {/* Mobile Sidebar Backdrop */}
       {mobileMenuOpen && (
         <div
-          className="no-print fixed inset-0 z-40 bg-[#0B1D2E]/55 backdrop-blur-[2px] lg:hidden"
+          className="no-print fixed inset-0 z-40 bg-[#0F172A]/45 backdrop-blur-[2px] lg:hidden"
           onClick={() => setMobileMenuOpen(false)}
         />
       )}
 
-      {/* Sidebar */}
+      {/* Crisp Light Editorial Sidebar */}
       <aside
-        className={`no-print fixed inset-y-0 left-0 z-50 flex w-[264px] flex-col bg-gradient-to-b from-[#0B1D2E] via-[#0E2438] to-[#081724] text-slate-200 shadow-xl transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 lg:shadow-none ${
+        className={`no-print fixed inset-y-0 left-0 z-50 flex w-[264px] flex-col border-r border-[#E4E7EC] bg-white text-[#374151] shadow-xl transition-transform duration-150 ease-out lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 lg:shadow-none ${
           mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
+        <div className="flex h-16 items-center justify-between border-b border-[#E4E7EC] px-4">
           <div className="flex items-center gap-2.5 min-w-0">
             <KirwaLogo size="sm" tone="teal" />
-            <span className="truncate font-display text-[15px] font-semibold tracking-tight text-white">
+            <span className="truncate font-display text-[15px] font-bold tracking-tight text-[#111827]">
               Kirwa Analytics
             </span>
           </div>
           <button
             type="button"
-            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-white/10 hover:text-white lg:hidden"
+            className="rounded-lg p-1.5 text-[#6B7280] transition-colors hover:bg-[#F1F3F6] hover:text-[#111827] lg:hidden"
             onClick={() => setMobileMenuOpen(false)}
             aria-label="Close navigation menu"
           >
@@ -874,7 +874,9 @@ function KirwaApp() {
         <nav className="sidebar-scroll flex-1 overflow-y-auto px-3 py-4 space-y-5">
           {Object.entries(groupedNav).map(([group, items]) => (
             <div key={group}>
-              <p className="mb-1.5 px-3 text-[11px] font-medium text-slate-400/90">{group}</p>
+              <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-wide text-[#9CA3AF]">
+                {group}
+              </p>
               <div className="space-y-0.5">
                 {items.map((item) => {
                   const Icon = item.icon;
@@ -888,13 +890,13 @@ function KirwaApp() {
                         setSearchQuery('');
                         setMobileMenuOpen(false);
                       }}
-                      className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium transition-all duration-150 whitespace-nowrap ${
+                      className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium select-none touch-manipulation transition-[transform,background-color,color,box-shadow] duration-75 ease-out active:scale-[0.98] whitespace-nowrap ${
                         active
-                          ? 'bg-[#0B6B7C] text-white shadow-[0_2px_10px_rgba(11,107,124,0.35)] ring-1 ring-white/10'
-                          : 'text-slate-300 hover:bg-white/8 hover:text-white'
+                          ? 'bg-[#1E3A8A] text-white shadow-[0_2px_8px_rgba(30,58,138,0.28)]'
+                          : 'text-[#4B5563] hover:bg-[#F1F5F9] hover:text-[#111827]'
                       }`}
                     >
-                      <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-white' : 'text-slate-400'}`} />
+                      <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#FDE68A]' : 'text-[#6B7280]'}`} />
                       <span className="truncate">{item.label}</span>
                     </button>
                   );
@@ -904,14 +906,14 @@ function KirwaApp() {
           ))}
         </nav>
 
-        <div className="border-t border-white/10 bg-[#081724]/60 p-3.5">
+        <div className="border-t border-[#E4E7EC] bg-[#F9FAFB] p-3.5">
           <div className="mb-3 flex items-center gap-2.5 px-1">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0B6B7C]/35 text-xs font-semibold text-[#A7E3EE] ring-1 ring-[#0B6B7C]/50">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EFF6FF] text-xs font-bold text-[#1E3A8A] ring-1 ring-[#1E3A8A]/15">
               {userInitials}
             </div>
             <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-white">{session.name}</p>
-              <p className="truncate text-[11px] text-slate-400">
+              <p className="truncate text-xs font-semibold text-[#111827]">{session.name}</p>
+              <p className="truncate text-[11px] text-[#6B7280]">
                 {ROLE_LABELS[session.role]} · {school.code}
               </p>
             </div>
@@ -920,7 +922,7 @@ function KirwaApp() {
             <button
               type="button"
               onClick={handleSwitchSchool}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/12 bg-white/5 px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:bg-white/12 hover:text-white"
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-medium text-[#374151] select-none touch-manipulation transition-[transform,border-color,color] duration-75 active:scale-[0.97] hover:border-[#1E3A8A]/40 hover:text-[#1E3A8A]"
             >
               <ArrowLeftRight className="h-3.5 w-3.5" />
               Switch / Join School
@@ -928,7 +930,7 @@ function KirwaApp() {
             <button
               type="button"
               onClick={() => void handleLogout()}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/12 px-3 py-2 text-xs font-medium text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#E4E7EC] bg-white px-3 py-2 text-xs font-medium text-[#4B5563] select-none touch-manipulation transition-[transform,background-color,color] duration-75 active:scale-[0.97] hover:bg-[#F3F4F6] hover:text-[#111827]"
             >
               <LogOut className="h-3.5 w-3.5" />
               Sign Out
@@ -940,20 +942,20 @@ function KirwaApp() {
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Clean Single-Row Top Bar */}
-        <header className="no-print sticky top-0 z-30 flex h-15 items-center justify-between gap-4 border-b border-slate-200/80 bg-white/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+        <header className="no-print sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-[#E4E7EC] bg-white/90 px-4 backdrop-blur-md sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="rounded-xl border border-slate-200 bg-white p-2 text-slate-700 transition-colors hover:bg-slate-50 lg:hidden"
+              className="rounded-xl border border-[#E4E7EC] bg-white p-2 text-[#374151] transition-colors hover:bg-[#F7F8FA] lg:hidden"
               aria-label="Open menu"
             >
               <Menu className="h-4 w-4" />
             </button>
             <div className="flex min-w-0 items-center gap-2 text-sm">
-              <span className="hidden truncate text-slate-500 sm:inline">{school.profile.name}</span>
-              <span className="hidden text-slate-300 sm:inline">/</span>
-              <span className="truncate font-display font-semibold text-[#0B1D2E]">
+              <span className="hidden truncate text-[#6B7280] sm:inline">{school.profile.name}</span>
+              <span className="hidden text-[#D1D5DB] sm:inline">/</span>
+              <span className="truncate font-display font-semibold text-[#111827]">
                 {activeNavItem.label}
               </span>
             </div>
@@ -961,7 +963,7 @@ function KirwaApp() {
 
           <div className="flex items-center gap-2 shrink-0">
             <div className="relative hidden sm:block">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#9CA3AF]" />
               <input
                 type="search"
                 value={searchQuery}
@@ -970,7 +972,7 @@ function KirwaApp() {
                   if (section !== 'dashboard') setSection('dashboard');
                 }}
                 placeholder="Search learners, staff, fees..."
-                className="w-48 rounded-xl border border-slate-200/90 bg-[#F4F7FA] py-2 pl-8.5 pr-3 text-xs text-[#0B1D2E] placeholder:text-slate-400 transition-colors hover:border-slate-300 focus:border-[#0B6B7C] focus:bg-white focus:ring-2 focus:ring-[#0B6B7C]/15 focus:outline-none md:w-64"
+                className="w-48 rounded-xl border border-[#E4E7EC] bg-[#F7F8FA] py-2 pl-8.5 pr-3 text-xs text-[#111827] placeholder:text-[#9CA3AF] transition-colors hover:border-[#CBD5E1] focus:border-[#1E3A8A] focus:bg-white focus:ring-2 focus:ring-[#1E3A8A]/15 focus:outline-none md:w-64"
               />
             </div>
             <PWAInstallButton />
@@ -979,7 +981,7 @@ function KirwaApp() {
               onClick={() => void handleRefreshSchool()}
               disabled={loadingSchool}
               title="Refresh data from Firebase"
-              className="inline-flex min-h-[38px] items-center justify-center rounded-xl border border-slate-200/90 bg-white px-2.5 py-1.5 text-slate-700 shadow-[0_1px_2px_rgba(11,29,46,0.03)] transition-colors hover:border-slate-300 hover:bg-slate-50"
+              className="inline-flex min-h-[38px] items-center justify-center rounded-xl border border-[#E4E7EC] bg-white px-2.5 py-1.5 text-[#374151] select-none touch-manipulation transition-[transform,border-color,background-color] duration-75 active:scale-[0.95] hover:border-[#CBD5E1] hover:bg-[#F7F8FA]"
               aria-label="Refresh from Firebase"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loadingSchool ? 'animate-spin' : ''}`} />
@@ -987,7 +989,7 @@ function KirwaApp() {
             <button
               type="button"
               onClick={() => void handleLogout()}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-700 shadow-[0_1px_2px_rgba(11,29,46,0.03)] transition-colors hover:border-slate-300 hover:bg-slate-50 whitespace-nowrap"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#E4E7EC] bg-white px-3.5 py-1.5 text-xs font-medium text-[#374151] select-none touch-manipulation transition-[transform,border-color,background-color] duration-75 active:scale-[0.96] hover:border-[#CBD5E1] hover:bg-[#F7F8FA] whitespace-nowrap"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Sign Out</span>

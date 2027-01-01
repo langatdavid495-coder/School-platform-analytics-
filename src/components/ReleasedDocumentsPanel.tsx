@@ -481,7 +481,7 @@ export function ReleasedDocumentsPanel({
 
           if (isClassTeacher) {
             return [
-              <span key={`${r.key}-c`} className="font-medium text-[#0B1D2E]">
+              <span key={`${r.key}-c`} className="font-medium text-[#111827]">
                 {label}
               </span>,
               assessmentLabel,
@@ -516,7 +516,7 @@ export function ReleasedDocumentsPanel({
           }
 
           return [
-            <span key={`${r.key}-g`} className="font-medium text-[#0B1D2E]">
+            <span key={`${r.key}-g`} className="font-medium text-[#111827]">
               {r.grade}
             </span>,
             systemLabel(r.system),

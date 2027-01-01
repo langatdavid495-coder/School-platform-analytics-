@@ -1808,9 +1808,18 @@ app.post('/api/school/subscribe-paystack', async (req, res) => {
       return;
     }
     const schoolName = String(body.schoolName || schoolCode).trim().slice(0, 160);
-    const days = Math.max(1, Math.round(Number(body.days) || 30));
-    const learnerCount = Math.max(1, Math.round(Number(body.learnerCount) || 1));
-    const amountKes = Math.min(100000, Math.max(1, Math.round(learnerCount * (days / 30) * 25)));
+    const rawDays = Number(body.days);
+    const days = Math.min(730, Math.max(1, Math.round(Number.isFinite(rawDays) ? rawDays : 30)));
+    const rawLearners = Number(body.learnerCount);
+    const learnerCount = Math.round(Number.isFinite(rawLearners) ? rawLearners : 0);
+    if (learnerCount < 1) {
+      res.status(400).json({
+        error: 'At least 1 registered learner is required before paying for a school subscription.',
+      });
+      return;
+    }
+    const rawAmount = learnerCount * (days / 30) * 25;
+    const amountKes = Math.min(100000, Math.max(1, Math.round(rawAmount)));
     const method = String(body.method || 'mpesa').toLowerCase();
     const reference = `KIRWA-SUB-${crypto.randomBytes(6).toString('hex').toUpperCase()}`;
     const email = safePaystackEmail(body.userEmail);

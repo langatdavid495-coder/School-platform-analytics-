@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   Clock,
   ExternalLink,
+  History,
   Loader2,
   Lock,
   Printer,
@@ -14,12 +15,14 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
+import { trackEvent } from '../lib/firebase';
 import {
-  calculateSubscriptionFee,
-  countSchoolLearners,
+  calculateSubscriptionBreakdown,
+  getSchoolLearnerBreakdown,
   getSchoolSubscriptionStatus,
 } from '../lib/storage';
 import { SchoolData, SchoolSubscriptionPayment, SessionIdentity } from '../types/kirwa';
+import { KirwaLogo } from './KirwaLogo';
 import { Button } from './UI';
 
 interface SchoolSubscriptionModalProps {
@@ -50,13 +53,15 @@ export function SchoolSubscriptionModal({
   initialReason = 'manual',
 }: SchoolSubscriptionModalProps) {
   const currentSub = useMemo(() => getSchoolSubscriptionStatus(school), [school]);
-  const registeredLearners = useMemo(() => countSchoolLearners(school), [school]);
+  const learnerBreakdown = useMemo(() => getSchoolLearnerBreakdown(school), [school]);
+  const learnerCount = learnerBreakdown.total;
 
+  // Active tab: renew wizard vs payment history
+  const [activeTab, setActiveTab] = useState<'renew' | 'history'>('renew');
   // Step state: 1 = Notice & Q1, 2 = Days selector, 3 = Confirmation Q2, 4 = Mpesa Prompt, 5 = Success Receipt
   const [step, setStep] = useState<number>(1);
   const [days, setDays] = useState<number>(30);
   const [customDaysInput, setCustomDaysInput] = useState<string>('30');
-  const [learnerCount, setLearnerCount] = useState<number>(() => Math.max(1, registeredLearners));
 
   // Payment form state
   const [phone, setPhone] = useState<string>(() => {
@@ -72,13 +77,6 @@ export function SchoolSubscriptionModal({
 
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Sync learner count if school changes
-  useEffect(() => {
-    if (registeredLearners > 0) {
-      setLearnerCount(registeredLearners);
-    }
-  }, [registeredLearners]);
-
   // Reset steps when modal opens
   useEffect(() => {
     if (isOpen) {
@@ -88,11 +86,16 @@ export function SchoolSubscriptionModal({
       setPaymentRef(null);
       setConfirmedPayment(null);
       setCheckoutUrl(null);
+      setActiveTab('renew');
       if (initialReason === 'expired') {
         setStep(1);
       } else if (step === 5) {
         setStep(1);
       }
+      trackEvent('subscription_modal_open', {
+        status: currentSub.status,
+        reason: initialReason,
+      });
     }
   }, [isOpen, initialReason]);
 
@@ -105,9 +108,19 @@ export function SchoolSubscriptionModal({
     };
   }, []);
 
-  const totalFee = useMemo(() => {
-    return calculateSubscriptionFee(learnerCount, days);
-  }, [learnerCount, days]);
+  const feeBreakdown = useMemo(
+    () => calculateSubscriptionBreakdown(learnerCount, days),
+    [learnerCount, days],
+  );
+  const totalFee = feeBreakdown.payableKes;
+  const perLearnerCost = feeBreakdown.perLearnerForPeriod;
+
+  const paymentHistory = useMemo(() => {
+    const raw = school.subscription?.history || [];
+    return [...raw].sort(
+      (a, b) => new Date(b.paidAt).getTime() - new Date(a.paidAt).getTime(),
+    );
+  }, [school.subscription?.history]);
 
   const targetExpiryFormatted = useMemo(() => {
     const baseMs =
@@ -203,6 +216,11 @@ export function SchoolSubscriptionModal({
           day: 'numeric',
         }),
       );
+      trackEvent('subscription_payment_confirmed', {
+        amount: record.amount,
+        days: record.days,
+        learners: record.learnerCount,
+      });
       setStep(5);
       onSubscriptionUpdated(updatedSchool);
     },
@@ -273,6 +291,11 @@ export function SchoolSubscriptionModal({
       }
 
       setPaymentRef(data.reference);
+      trackEvent('subscription_mpesa_initiated', {
+        amount: totalFee,
+        days,
+        learners: learnerCount,
+      });
 
       if (data.status === 'paid') {
         handlePaymentSuccess({
@@ -321,6 +344,11 @@ export function SchoolSubscriptionModal({
 
       setPaymentRef(data.reference);
       setCheckoutUrl(data.authorizationUrl);
+      trackEvent('subscription_checkout_initiated', {
+        amount: totalFee,
+        days,
+        learners: learnerCount,
+      });
       startPolling(data.reference);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Network error reaching payment server.');
@@ -332,16 +360,16 @@ export function SchoolSubscriptionModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-[#071522]/80 backdrop-blur-sm overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-[#0F172A]/80 backdrop-blur-sm overflow-y-auto">
       <div className="relative w-full max-w-xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden my-auto animate-soft-in">
         {/* Header bar */}
         <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/80 px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0B6B7C] text-white shadow-sm">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1E3A8A] text-white shadow-sm">
               <School className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="font-display text-base font-semibold text-[#0B1D2E]">
+              <h2 className="font-display text-base font-semibold text-[#111827]">
                 School License &amp; Subscription
               </h2>
               <p className="text-xs text-slate-500">
@@ -359,10 +387,129 @@ export function SchoolSubscriptionModal({
           </button>
         </div>
 
+        {/* Tab switcher */}
+        <div className="flex border-b border-slate-100 bg-white px-6">
+          <button
+            type="button"
+            onClick={() => setActiveTab('renew')}
+            className={`mr-6 border-b-2 py-2.5 text-xs font-semibold select-none touch-manipulation transition-[color,border-color] duration-75 active:opacity-80 ${
+              activeTab === 'renew'
+                ? 'border-[#1E3A8A] text-[#1E3A8A]'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            Renew / Activate License
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('history')}
+            className={`inline-flex items-center gap-1.5 border-b-2 py-2.5 text-xs font-semibold select-none touch-manipulation transition-[color,border-color] duration-75 active:opacity-80 ${
+              activeTab === 'history'
+                ? 'border-[#1E3A8A] text-[#1E3A8A]'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <History className="h-3.5 w-3.5" />
+            Payment History{paymentHistory.length > 0 ? ` (${paymentHistory.length})` : ''}
+          </button>
+        </div>
+
         {/* Modal Body */}
         <div className="p-6">
+          {/* HISTORY TAB */}
+          {activeTab === 'history' && (
+            <div className="space-y-4 animate-soft-in">
+              <div>
+                <h3 className="font-display text-base font-semibold text-[#111827]">
+                  Verified License Receipts
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Review past school activations and re-print official receipt slips anytime.
+                </p>
+              </div>
+
+              {paymentHistory.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-8 text-center">
+                  <History className="mx-auto h-7 w-7 text-slate-300" />
+                  <p className="mt-2 text-sm font-medium text-slate-700">
+                    No subscription payments recorded yet
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Completed M-Pesa and Paystack activations will appear here with printable receipts.
+                  </p>
+                  <Button
+                    variant="primary"
+                    onClick={() => setActiveTab('renew')}
+                    className="mt-4 bg-[#1E3A8A] hover:bg-[#172D6B] text-white"
+                  >
+                    Activate School License
+                  </Button>
+                </div>
+              ) : (
+                <div className="max-h-80 space-y-2.5 overflow-y-auto pr-1">
+                  {paymentHistory.map((item) => (
+                    <div
+                      key={item.reference}
+                      className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="font-display text-sm font-bold text-[#111827] tabular-nums">
+                            KSh {item.amount.toLocaleString('en-KE')}
+                          </span>
+                          <span className="text-[11px] text-slate-500">
+                            · {item.days} days · {item.learnerCount} learners
+                          </span>
+                        </div>
+                        <p className="font-mono text-[11px] text-slate-500 truncate">
+                          Ref: {item.receipt || item.reference}
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          Paid {new Date(item.paidAt).toLocaleDateString('en-KE', {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                          })}
+                          {item.expiresAt
+                            ? ` · Valid until ${new Date(item.expiresAt).toLocaleDateString('en-KE', {
+                                day: 'numeric',
+                                month: 'short',
+                                year: 'numeric',
+                              })}`
+                            : ''}
+                        </p>
+                      </div>
+                      <Button
+                        variant="secondary"
+                        onClick={() => {
+                          setConfirmedPayment(item);
+                          setNewExpiryDate(
+                            item.expiresAt
+                              ? new Date(item.expiresAt).toLocaleDateString('en-KE', {
+                                  weekday: 'short',
+                                  year: 'numeric',
+                                  month: 'short',
+                                  day: 'numeric',
+                                })
+                              : 'Recorded',
+                          );
+                          setActiveTab('renew');
+                          setStep(5);
+                        }}
+                        className="shrink-0 border-slate-300 text-slate-700 hover:bg-slate-100 text-xs flex items-center gap-1.5"
+                      >
+                        <Printer className="h-3.5 w-3.5" />
+                        View Receipt
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* STEP 1: Notice & Question 1 */}
-          {step === 1 && (
+          {activeTab === 'renew' && step === 1 && (
             <div className="space-y-5 animate-soft-in">
               <div
                 className={`p-4 rounded-xl border ${
@@ -378,7 +525,7 @@ export function SchoolSubscriptionModal({
                     {currentSub.status === 'expired' ? (
                       <Lock className="h-5 w-5 text-rose-600" />
                     ) : (
-                      <Clock className="h-5 w-5 text-[#0B6B7C]" />
+                      <Clock className="h-5 w-5 text-[#1E3A8A]" />
                     )}
                   </div>
                   <div className="space-y-1">
@@ -400,8 +547,8 @@ export function SchoolSubscriptionModal({
 
               {/* Transparent pricing info card */}
               <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 space-y-2">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#0B1D2E]">
-                  <Sparkles className="h-4 w-4 text-[#0B6B7C]" />
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#111827]">
+                  <Sparkles className="h-4 w-4 text-[#1E3A8A]" />
                   <span>Fair Holiday-Exempt Pricing Ratio</span>
                 </div>
                 <p className="text-xs text-slate-600 leading-relaxed">
@@ -416,7 +563,7 @@ export function SchoolSubscriptionModal({
 
               {/* HOS Question 1 */}
               <div className="pt-2 text-center space-y-4">
-                <p className="text-base font-semibold text-[#0B1D2E] text-balance">
+                <p className="text-base font-semibold text-[#111827] text-balance">
                   Will you be ready to pay for the next round of school activities?
                 </p>
 
@@ -424,7 +571,7 @@ export function SchoolSubscriptionModal({
                   <Button
                     variant="primary"
                     onClick={() => setStep(2)}
-                    className="w-full sm:w-auto px-7 py-2.5 bg-[#0B6B7C] hover:bg-[#084D59] text-white shadow-sm font-medium"
+                    className="w-full sm:w-auto px-7 py-2.5 bg-[#1E3A8A] hover:bg-[#172D6B] text-white shadow-sm font-medium"
                   >
                     Yes
                   </Button>
@@ -441,13 +588,13 @@ export function SchoolSubscriptionModal({
           )}
 
           {/* STEP 2: Period Selection & Live Ratio Math */}
-          {step === 2 && (
+          {activeTab === 'renew' && step === 2 && (
             <div className="space-y-5 animate-soft-in">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#0B6B7C]">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#1E3A8A]">
                   Step 2 of 4 · Set Active Period
                 </p>
-                <h3 className="font-display text-lg font-semibold text-[#0B1D2E] mt-0.5">
+                <h3 className="font-display text-lg font-semibold text-[#111827] mt-0.5">
                   How many days will your school be active?
                 </h3>
                 <p className="text-xs text-slate-500 mt-1">
@@ -456,32 +603,39 @@ export function SchoolSubscriptionModal({
                 </p>
               </div>
 
-              {/* Registered Learners configuration */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 flex items-center justify-between gap-4">
-                <div className="flex items-center gap-2.5">
-                  <Users className="h-4 w-4 text-[#0B6B7C]" />
-                  <div>
-                    <p className="text-xs font-semibold text-slate-900">Total Learners</p>
-                    <p className="text-[11px] text-slate-500">
-                      {registeredLearners > 0
-                        ? `${registeredLearners} registered across all classes`
-                        : 'No learners registered yet (enter estimated)'}
-                    </p>
+              {/* Locked Automatic Registered Learners Verification */}
+              <div className="rounded-xl border border-[#E4E7EC] bg-[#F7F8FA] p-4 space-y-2.5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <Users className="mt-0.5 h-4 w-4 text-[#1E3A8A] shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-[#111827]">
+                        Registered Learners (Auto-Counted)
+                      </p>
+                      <p className="text-[11px] text-[#6B7280] leading-snug">
+                        Automatically counted from school records. Cannot be edited manually.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0 text-[#1E3A8A]">
+                    <Lock className="h-3.5 w-3.5" />
+                    <span className="font-mono text-sm font-bold tabular-nums text-[#111827]">
+                      {learnerCount.toLocaleString('en-KE')}
+                    </span>
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <input
-                    type="number"
-                    min="1"
-                    max="10000"
-                    value={learnerCount}
-                    onChange={(e) =>
-                      setLearnerCount(Math.max(1, parseInt(e.target.value, 10) || 1))
-                    }
-                    className="w-20 px-2 py-1 text-right text-xs font-semibold font-mono rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-[#0B6B7C]/20 focus:border-[#0B6B7C]"
-                  />
-                  <span className="text-xs text-slate-500">learners</span>
-                </div>
+
+                {learnerBreakdown.classes.length > 0 ? (
+                  <p className="border-t border-[#E4E7EC] pt-2 text-[11px] text-[#4B5563] leading-relaxed tabular-nums">
+                    {learnerBreakdown.classes
+                      .map((c) => `${c.name}: ${c.count}`)
+                      .join(' · ')}
+                  </p>
+                ) : (
+                  <p className="border-t border-amber-200 pt-2 text-[11px] font-medium text-amber-800">
+                    No registered learners found yet. Add your students in the Students section first so the system can calculate your exact fee.
+                  </p>
+                )}
               </div>
 
               {/* Preset chips */}
@@ -495,18 +649,18 @@ export function SchoolSubscriptionModal({
                         key={p.days}
                         type="button"
                         onClick={() => handleSelectDays(p.days)}
-                        className={`p-2.5 rounded-xl text-left border transition-all ${
+                        className={`p-2.5 rounded-xl text-left border select-none touch-manipulation transition-[transform,border-color,background-color] duration-75 active:scale-[0.96] ${
                           active
-                            ? 'border-[#0B6B7C] bg-[#0B6B7C]/10 ring-2 ring-[#0B6B7C]/20'
-                            : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                            ? 'border-[#1E3A8A] bg-[#EFF6FF] ring-1 ring-[#1E3A8A]/25'
+                            : 'border-[#E4E7EC] bg-white hover:border-[#1E3A8A]/40 hover:bg-[#F7F8FA]'
                         }`}
                       >
                         <p
-                          className={`text-xs font-semibold ${active ? 'text-[#0B6B7C]' : 'text-slate-900'}`}
+                          className={`text-xs font-semibold ${active ? 'text-[#1E3A8A]' : 'text-[#111827]'}`}
                         >
                           {p.label}
                         </p>
-                        <p className="text-[10px] text-slate-500 mt-0.5">{p.tag}</p>
+                        <p className="text-[10px] text-[#6B7280] mt-0.5">{p.tag}</p>
                       </button>
                     );
                   })}
@@ -526,27 +680,49 @@ export function SchoolSubscriptionModal({
                     value={customDaysInput}
                     onChange={(e) => handleCustomDaysChange(e.target.value)}
                     placeholder="Enter days (e.g. 45)"
-                    className="w-full px-3 py-2 text-xs font-medium rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-[#0B6B7C]/20 focus:border-[#0B6B7C]"
+                    className="w-full px-3 py-2 text-xs font-medium rounded-xl border border-[#D9DEE7] bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A]"
                   />
                 </div>
                 <span className="text-xs text-slate-500 shrink-0">days</span>
               </div>
 
-              {/* Live Calculation Display Box */}
-              <div className="rounded-xl border border-[#0B6B7C]/30 bg-[#0B6B7C]/5 p-4 space-y-2">
-                <div className="flex items-center justify-between text-xs text-slate-600">
-                  <span>Calculation Formula:</span>
-                  <span className="font-mono text-[11px] text-slate-700">
-                    {learnerCount} learners × ({days}/30) × KSh 25
+              {/* Strong Verified Calculation Breakdown Box */}
+              <div className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF]/70 p-4 space-y-2">
+                <div className="flex items-center justify-between text-[11px] text-[#4B5563]">
+                  <span>Verified Rate (30 days)</span>
+                  <span className="font-mono tabular-nums text-[#111827]">
+                    KSh 25.00 / learner
                   </span>
                 </div>
-                <div className="flex items-baseline justify-between pt-1 border-t border-[#0B6B7C]/15">
+                <div className="flex items-center justify-between text-[11px] text-[#4B5563]">
+                  <span>Daily Rate per Learner (25 ÷ 30)</span>
+                  <span className="font-mono tabular-nums text-[#111827]">
+                    KSh {feeBreakdown.dailyRatePerLearner.toFixed(4)} / day
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-[#4B5563]">
+                  <span>Cost per Learner ({feeBreakdown.days} days)</span>
+                  <span className="font-mono tabular-nums text-[#111827]">
+                    KSh {perLearnerCost.toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-[#4B5563]">
+                  <span>Exact Formula</span>
+                  <span className="font-mono tabular-nums text-[#111827]">
+                    {learnerCount} × ({feeBreakdown.days}/30) × 25 = {feeBreakdown.rawTotal.toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between pt-2 border-t border-[#BFDBFE]">
                   <div>
-                    <p className="text-xs text-slate-500">Calculated Activation Fee:</p>
-                    <p className="text-[11px] text-[#0B6B7C]">Valid until {targetExpiryFormatted}</p>
+                    <p className="text-xs font-semibold text-[#111827]">
+                      Final Payable Amount{feeBreakdown.capped ? ' (Max Cap)' : ''}
+                    </p>
+                    <p className="text-[11px] text-[#1E3A8A]">
+                      Valid until {targetExpiryFormatted}
+                    </p>
                   </div>
                   <div className="text-right">
-                    <span className="font-display text-2xl font-bold text-[#0B1D2E] tabular-nums">
+                    <span className="font-display text-2xl font-bold text-[#111827] tabular-nums">
                       KSh {totalFee.toLocaleString('en-KE')}
                     </span>
                   </div>
@@ -564,23 +740,24 @@ export function SchoolSubscriptionModal({
                 </Button>
                 <Button
                   variant="primary"
+                  disabled={learnerCount < 1}
                   onClick={() => setStep(3)}
-                  className="bg-[#0B6B7C] hover:bg-[#084D59] text-white px-5 shadow-sm font-medium"
+                  className="bg-[#1E3A8A] hover:bg-[#172D6B] text-white px-5 shadow-sm font-medium"
                 >
-                  Next: Review &amp; Confirm
+                  {learnerCount < 1 ? 'Register Learners First' : 'Next: Review & Confirm'}
                 </Button>
               </div>
             </div>
           )}
 
           {/* STEP 3: Confirmation Question */}
-          {step === 3 && (
+          {activeTab === 'renew' && step === 3 && (
             <div className="space-y-5 animate-soft-in">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#0B6B7C]">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#1E3A8A]">
                   Step 3 of 4 · Principal Confirmation
                 </p>
-                <h3 className="font-display text-lg font-semibold text-[#0B1D2E] mt-0.5">
+                <h3 className="font-display text-lg font-semibold text-[#111827] mt-0.5">
                   Confirm Subscription Payment
                 </h3>
               </div>
@@ -599,22 +776,24 @@ export function SchoolSubscriptionModal({
                     <p className="font-semibold font-mono text-slate-900">{school.code}</p>
                   </div>
                   <div>
-                    <span className="text-slate-500">Learners Covered:</span>
-                    <p className="font-semibold text-slate-900">{learnerCount} registered</p>
+                    <span className="text-slate-500">Auto-Counted Learners:</span>
+                    <p className="font-semibold text-slate-900 tabular-nums">
+                      {learnerCount.toLocaleString('en-KE')} across {learnerBreakdown.classes.length} class{learnerBreakdown.classes.length === 1 ? '' : 'es'}
+                    </p>
                   </div>
                   <div>
                     <span className="text-slate-500">Duration Period:</span>
-                    <p className="font-semibold text-slate-900">{days} active days</p>
+                    <p className="font-semibold text-slate-900 tabular-nums">{days} active days</p>
                   </div>
                   <div className="col-span-2 pt-2 border-t border-slate-200">
                     <span className="text-slate-500">Subscription Valid Until:</span>
-                    <p className="font-semibold text-[#0B6B7C] text-sm">{targetExpiryFormatted}</p>
+                    <p className="font-semibold text-[#1E3A8A] text-sm">{targetExpiryFormatted}</p>
                   </div>
                 </div>
 
                 <div className="pt-2 border-t border-slate-200 flex items-center justify-between">
                   <span className="text-xs font-semibold text-slate-900">Total Payable Amount:</span>
-                  <span className="font-display text-xl font-bold text-[#0B1D2E] tabular-nums">
+                  <span className="font-display text-xl font-bold text-[#111827] tabular-nums">
                     KSh {totalFee.toLocaleString('en-KE')}
                   </span>
                 </div>
@@ -622,9 +801,9 @@ export function SchoolSubscriptionModal({
 
               {/* HOS Question 2 */}
               <div className="p-4 rounded-xl border border-slate-200 bg-white text-center space-y-4">
-                <p className="text-sm font-semibold text-[#0B1D2E] leading-relaxed text-balance">
+                <p className="text-sm font-semibold text-[#111827] leading-relaxed text-balance">
                   Are you ready to pay{' '}
-                  <span className="text-[#0B6B7C] font-bold tabular-nums">
+                  <span className="text-[#1E3A8A] font-bold tabular-nums">
                     KSh {totalFee.toLocaleString('en-KE')}
                   </span>{' '}
                   to unlock school account activities for {days} days (until{' '}
@@ -635,7 +814,7 @@ export function SchoolSubscriptionModal({
                   <Button
                     variant="primary"
                     onClick={() => setStep(4)}
-                    className="w-full sm:w-auto px-7 py-2.5 bg-[#0B6B7C] hover:bg-[#084D59] text-white shadow-sm font-medium"
+                    className="w-full sm:w-auto px-7 py-2.5 bg-[#1E3A8A] hover:bg-[#172D6B] text-white shadow-sm font-medium"
                   >
                     Yes
                   </Button>
@@ -652,13 +831,13 @@ export function SchoolSubscriptionModal({
           )}
 
           {/* STEP 4: Smooth M-Pesa Prompt & PIN Entry */}
-          {step === 4 && (
+          {activeTab === 'renew' && step === 4 && (
             <div className="space-y-5 animate-soft-in">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#0B6B7C]">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#1E3A8A]">
                   Step 4 of 4 · Safaricom M-Pesa STK Push
                 </p>
-                <h3 className="font-display text-lg font-semibold text-[#0B1D2E] mt-0.5">
+                <h3 className="font-display text-lg font-semibold text-[#111827] mt-0.5">
                   Receive Prompt on Your Phone
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -691,7 +870,7 @@ export function SchoolSubscriptionModal({
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="07XXXXXXXX"
-                    className="w-full pl-10 pr-4 py-2.5 text-sm font-mono font-medium rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-[#0B6B7C]/20 focus:border-[#0B6B7C] disabled:bg-slate-100"
+                    className="w-full pl-10 pr-4 py-2.5 text-sm font-mono font-medium rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-[#1E3A8A]/20 focus:border-[#1E3A8A] disabled:bg-slate-100"
                   />
                 </div>
               </div>
@@ -774,7 +953,7 @@ export function SchoolSubscriptionModal({
                     href={checkoutUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 font-semibold text-[#0B6B7C] hover:underline shrink-0"
+                    className="inline-flex items-center gap-1 font-semibold text-[#1E3A8A] hover:underline shrink-0"
                   >
                     Open Checkout <ExternalLink className="h-3.5 w-3.5" />
                   </a>
@@ -804,13 +983,13 @@ export function SchoolSubscriptionModal({
           )}
 
           {/* STEP 5: Success & Printable Official Receipt */}
-          {step === 5 && confirmedPayment && (
+          {activeTab === 'renew' && step === 5 && confirmedPayment && (
             <div className="space-y-5 animate-soft-in">
               <div className="text-center space-y-2 py-2">
                 <div className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 shadow-sm">
                   <CheckCircle2 className="h-8 w-8" />
                 </div>
-                <h3 className="font-display text-xl font-bold text-[#0B1D2E]">
+                <h3 className="font-display text-xl font-bold text-[#111827]">
                   Payment Confirmed! School Unlocked!
                 </h3>
                 <p className="text-xs text-slate-600 max-w-sm mx-auto">
@@ -826,7 +1005,7 @@ export function SchoolSubscriptionModal({
               >
                 <div className="flex items-center justify-between border-b border-slate-200 pb-2">
                   <div>
-                    <p className="font-bold text-sm text-[#0B1D2E]">
+                    <p className="font-bold text-sm text-[#111827]">
                       {school.profile.name || school.name}
                     </p>
                     <p className="text-[11px] text-slate-500">
@@ -869,13 +1048,13 @@ export function SchoolSubscriptionModal({
                   </div>
                   <div className="col-span-2 pt-1 border-t border-slate-200">
                     <span className="text-slate-500">New License Expiry Date:</span>
-                    <p className="font-bold text-[#0B6B7C] text-xs">{newExpiryDate}</p>
+                    <p className="font-bold text-[#1E3A8A] text-xs">{newExpiryDate}</p>
                   </div>
                 </div>
 
                 <div className="pt-2 border-t border-slate-200 flex items-center justify-between">
                   <span className="font-bold text-slate-900">Amount Paid:</span>
-                  <span className="font-display text-lg font-bold text-[#0B1D2E] tabular-nums">
+                  <span className="font-display text-lg font-bold text-[#111827] tabular-nums">
                     KSh {confirmedPayment.amount.toLocaleString('en-KE')}
                   </span>
                 </div>
@@ -894,13 +1073,31 @@ export function SchoolSubscriptionModal({
                 <Button
                   variant="primary"
                   onClick={onClose}
-                  className="w-full sm:w-auto flex-1 bg-[#0B6B7C] hover:bg-[#084D59] text-white shadow-sm font-medium"
+                  className="w-full sm:w-auto flex-1 bg-[#1E3A8A] hover:bg-[#172D6B] text-white shadow-sm font-medium"
                 >
                   Continue to Workspace
                 </Button>
               </div>
             </div>
           )}
+        </div>
+
+        {/* Founder & Verified Platform Footer */}
+        <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/70 px-6 py-3">
+          <div className="flex items-center gap-2.5">
+            <KirwaLogo size="sm" tone="teal" />
+            <div>
+              <p className="text-[11px] font-semibold text-[#111827]">
+                Kirwa Analytics · Emmanuel Cheborge
+              </p>
+              <p className="text-[10px] text-slate-500">
+                Secured by Paystack &amp; Safaricom M-Pesa
+              </p>
+            </div>
+          </div>
+          <span className="text-[10px] font-mono text-slate-400">
+            KSh 25 / learner / 30d
+          </span>
         </div>
       </div>
     </div>
